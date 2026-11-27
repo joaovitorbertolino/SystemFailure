@@ -1,15 +1,21 @@
 .PHONY: all run clean
 
-all: build/teste.nes
+ROM    := build/SystemFailure.nes
+SRC    := $(shell find src -name '*.s' -o -name '*.inc')
+ASSETS := $(shell find assets -type f)
 
-build/main.o: src/main.s
+all: $(ROM)
+
+# main.s inclui os outros .s, entao qualquer fonte ou asset novo recompila
+build/main.o: $(SRC) $(ASSETS)
+	@mkdir -p build
 	ca65 src/main.s -o build/main.o
 
-build/teste.nes: build/main.o cfg/nes.cfg
-	ld65 -C cfg/nes.cfg build/main.o -o build/SystemFailure.nes
+$(ROM): build/main.o cfg/nes.cfg
+	ld65 -C cfg/nes.cfg build/main.o -o $(ROM)
 
-run: build/teste.nes
-	mesen build/SystemFailure.nes
+run: $(ROM)
+	mesen $(ROM)
 
 clean:
 	rm -f build/*
