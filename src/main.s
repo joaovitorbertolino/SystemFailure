@@ -106,6 +106,7 @@ wait_frame:
 
 ; ---- estado 0: tela inicial ----
 state_title:
+    jsr chaves_tick
     lda pad1
     and #BTN_START
     beq main_loop           ; START nao esta apertado
@@ -124,6 +125,7 @@ state_game:
     jsr fog_update          ; descobre os tiles em volta do personagem
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
     jsr machado_update     ; atualiza o machado 
+    jsr chaves_update
     jmp main_loop
 
 ; =============================================================================
@@ -142,6 +144,7 @@ state_game:
     sta attack_timer        ; machado_init desenha o machado e le attack_timer
     jsr machado_init        ; machado comeca no chao
     jsr hud_init            ; vida cheia, sem itens, 0 pontos
+    jsr chaves_init
 
     lda #1
     sta game_state
@@ -160,6 +163,7 @@ state_game:
 .include "controle.s"
 .include "ppu.s"
 .include "machado.s"
+.include "chaves.s"
 .include "hud.s"
 
 .segment "CODE"
