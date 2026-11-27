@@ -138,12 +138,8 @@ state_game:
     sta player_dir
     lda #0
     sta anim_timer
-<<<<<<< HEAD
-=======
-    sta attack_timer
-    jsr draw_player
-    jsr machado_init
->>>>>>> d944f62bee86d5e970039978cefe84ac83d63c73
+    sta attack_timer        ; machado_init desenha o machado e le attack_timer
+    jsr machado_init        ; machado comeca no chao
 
     lda #1
     sta game_state
@@ -203,5 +199,9 @@ nmi:
 ; -----------------------------------------------------------------------------
 .segment "CHARS"
 .incbin "assets/Tiles/TitleSprites.chr"      ; $0000: tela inicial + sprites
-.incbin "assets/Tiles/TilesSprites_machado.chr" ; $0800: sprites do machado
+; FALTA O ARQUIVO: assets/Tiles/TilesSprites_machado.chr nao foi commitado.
+; Os tiles do machado ($C0-$EF) estao vazios no TitleSprites.chr, entao por
+; enquanto o machado fica invisivel. Quando o arquivo existir, os desenhos
+; precisam cair nos tiles $C0-$FF da pattern table 0 (bytes $0C00-$0FFF),
+; e o total do segmento CHARS tem que continuar 8KB.
 .incbin "assets/Tiles/Rooms.chr"   ; $1000: salas

@@ -265,8 +265,10 @@ ax_tab_tile: .byte $C0,$C2,$C4,$C6,$C8,$CA,$CC,$CE
 
 ; Posicao de cada quadro em relacao ao personagem (com sinal; indice = conjunto * 5 + quadro).
 ; Quadros de cada conjunto: 0 carregando A, 1 carregando B, 2 preparar, 3 golpe, 4 recuperar.
-;               --- direita ---------------   --- baixo ----------------   --- cima ------------------
-ax_tab_dx:   .byte   9,  10,   0,  12,  10,       9,  10,   3,   4,  -5,      -9, -10,  -1,  -1,  -3
-ax_tab_dy:   .byte  -3,  -4,  -9,   2,   8,      -1,  -2,  -8,  11,  13,      -4,  -4,   7, -10, -10
+; .byte nao aceita numero negativo no ca65; .lobytes guarda o byte de baixo
+; (complemento de dois), entao -3 vira $FD.
+;                 --- direita ---------------   --- baixo ----------------   --- cima ------------------
+ax_tab_dx:   .lobytes   9,  10,   0,  12,  10,       9,  10,   3,   4,  -5,      -9, -10,  -1,  -1,  -3
+ax_tab_dy:   .lobytes  -3,  -4,  -9,   2,   8,      -1,  -2,  -8,  11,  13,      -4,  -4,   7, -10, -10
 
 .segment "CODE"
