@@ -1,2 +1,3 @@
-# arquivos gerados pelo make
-build/
+# arquivos gerados pelo make (a pasta fica no repositorio por causa do .gitkeep)
+build/*
+!build/.gitkeep
