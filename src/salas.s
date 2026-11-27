@@ -152,4 +152,4 @@ room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable
 room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable
 room_doors_lo: .byte <spawn_doors,     <quarto2_doors
 room_doors_hi: .byte >spawn_doors,     >quarto2_doors
-room_fog:      .byte 0,                1                ; 1 = sala com nevoa
+room_fog:      .byte 1,                1                ; 1 = sala com nevoa

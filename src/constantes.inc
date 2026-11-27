@@ -65,10 +65,10 @@ START_ROOM   = ROOM_SPAWN     ; sala onde o jogo comeca (combina com PLAYER_STAR
 NUM_ROOMS    = 2              ; quantas salas existem (aumente ao criar uma sala nova)
 
 ; nevoa (fog-of-war.s)
-FOG_SIZE    = 4         ; lado do quadrado visivel, em tiles de 8x8 (minimo 2)
+FOG_SIZE    = 6         ; lado do quadrado visivel, em tiles de 8x8 (minimo 2, maximo 6 com FOG_BUF_MAX = 32)
 FOG_TILE    = $00       ; tile vazio (so cor 0) de Rooms.chr, usado no lugar nao descoberto
 FOG_BYTES   = 120       ; bits de uma sala: 32 x 30 tiles / 8
-FOG_BUF_MAX = 16        ; maximo de tiles mandados pra PPU por quadro
+FOG_BUF_MAX = 32        ; maximo de tiles mandados pra PPU por quadro
 
 ; formato de uma porta na lista de portas da sala (offset de cada campo)
 DOOR_BTN  = 0

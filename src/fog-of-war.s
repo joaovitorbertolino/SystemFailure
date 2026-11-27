@@ -117,7 +117,8 @@
 
 ; =============================================================================
 ; fog_reveal: marca como descobertos os tiles do quadrado FOG_SIZE x FOG_SIZE
-;             centrado no personagem.
+;             centrado no personagem, aumentado ate fechar blocos 2x2 inteiros
+;             (o mesmo bloco 16x16 das paredes e da paleta).
 ;   fog_direct = 1: so marca os bits (tela desligada, sem fila)
 ;   fog_direct = 0: tambem poe cada tile novo na fila fog_buf. Se a fila
 ;                   enche, o resto fica pro proximo quadro.
@@ -136,11 +137,15 @@
     sta fog_x0
     clc
     adc #(FOG_SIZE - 1)
+    ora #1                  ; termina no fim de um bloco 2x2 (tile impar)
     cmp #32
     bcc :+
     lda #31
 :
     sta fog_x1
+    lda fog_x0
+    and #%11111110          ; comeca no inicio de um bloco 2x2 (tile par)
+    sta fog_x0
 
     ; --- linha inicial e final ---
     lda player_y
@@ -155,11 +160,15 @@
     sta fog_y0
     clc
     adc #(FOG_SIZE - 1)
+    ora #1                  ; termina no fim de um bloco 2x2 (tile impar)
     cmp #30
     bcc :+
     lda #29
 :
     sta fog_y1
+    lda fog_y0
+    and #%11111110          ; comeca no inicio de um bloco 2x2 (tile par)
+    sta fog_y0
 
     lda #0
     sta fog_n               ; bytes usados na fila neste quadro
