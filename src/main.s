@@ -120,34 +120,14 @@ state_title:
 ; ---- estado 1: jogo ----
 state_game:
     jsr update_player       ; le o controle e move o personagem
+    jsr check_doors         ; encostou numa porta? troca de sala
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
     jmp main_loop
 
 ; =============================================================================
-; start_game: troca da tela inicial para o Spawn
+; start_game: troca da tela inicial para a primeira sala (START_ROOM)
 ; =============================================================================
 .proc start_game
-    lda #$00
-    sta $2000               ; desliga NMI
-    sta $2001               ; desliga renderizacao
-
-    ; paleta do Spawn (fundo)
-    lda #<quarto2_palette
-    sta ptr
-    lda #>quarto2_palette
-    sta ptr+1
-    jsr load_palette
-
-    ; paletas dos sprites (sobrescreve a parte de sprites da paleta do Spawn)
-    jsr load_sprite_palettes
-
-    ; nametable do Spawn
-    lda #<quarto2_nametable
-    sta ptr
-    lda #>quarto2_nametable
-    sta ptr+1
-    jsr load_nametable
-
     ; personagem comeca parado, olhando pra baixo
     lda #PLAYER_START_X
     sta player_x
@@ -156,28 +136,21 @@ state_game:
     lda #DIR_DOWN
     sta player_dir
     lda #0
-    sta moving
     sta anim_timer
-    sta attack_timer
-    jsr draw_player
 
     lda #1
     sta game_state
 
-    lda #$00
-    sta $2005
-    sta $2005
-    lda #PPUMASK_ON
-    sta $2001
-    lda #PPUCTRL_GAME
-    sta $2000
-    rts
+    ldx #START_ROOM
+    jmp load_room           ; carrega tudo e religa a tela (termina com rts)
 .endproc
 
 ; -----------------------------------------------------------------------------
 ; Rotinas em outros arquivos
 ; -----------------------------------------------------------------------------
 .include "player.s"
+.include "colisao.s"
+.include "salas.s"
 .include "controle.s"
 .include "ppu.s"
 
@@ -210,6 +183,7 @@ nmi:
 ; -----------------------------------------------------------------------------
 .include "titulo.s"
 .include "mapas/quarto-2.s"
+.include "mapas/spwan.s"
 
 .segment "VECTORS"
 .word nmi

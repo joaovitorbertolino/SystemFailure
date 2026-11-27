@@ -44,6 +44,13 @@
     lda player_y
     cmp #MIN_Y+1            ; y <= MIN_Y ? entao nao sobe mais
     bcc @not_up
+    lda player_x            ; testa a posicao (x, y-1)
+    sta test_x
+    ldy player_y
+    dey
+    sty test_y
+    jsr box_solid
+    bcs @not_up             ; parede: nao anda
     dec player_y
 @not_up:
 
@@ -57,6 +64,13 @@
     sta moving
     lda player_y
     cmp #MAX_Y              ; y >= MAX_Y ? entao nao desce mais
+    bcs @not_down
+    lda player_x            ; testa a posicao (x, y+1)
+    sta test_x
+    ldy player_y
+    iny
+    sty test_y
+    jsr box_solid
     bcs @not_down
     inc player_y
 @not_down:
@@ -72,6 +86,13 @@
     lda player_x
     cmp #MIN_X+1
     bcc @not_left
+    ldx player_x            ; testa a posicao (x-1, y)
+    dex
+    stx test_x
+    lda player_y
+    sta test_y
+    jsr box_solid
+    bcs @not_left
     dec player_x
 @not_left:
 
@@ -85,6 +106,13 @@
     sta moving
     lda player_x
     cmp #MAX_X
+    bcs @not_right
+    ldx player_x            ; testa a posicao (x+1, y)
+    inx
+    stx test_x
+    lda player_y
+    sta test_y
+    jsr box_solid
     bcs @not_right
     inc player_x
 @not_right:

@@ -35,12 +35,39 @@ DIR_LEFT  = 3
 
 ; personagem
 PLAYER_START_X = 56     ; posicao inicial no Spawn (em pixels, canto de cima/esquerda)
-PLAYER_START_Y = 48
+PLAYER_START_Y = 48     ; precisa ser um lugar livre na sala START_ROOM
 ATTACK_FRAMES  = 12     ; quantos quadros dura um ataque (12 = 0,2 segundo)
 
-; limites de movimento (PROVISORIO: so impede de sair da tela.
-; a colisao com as paredes do mapa vem depois)
-MIN_X = 16
-MAX_X = 224
-MIN_Y = 40
-MAX_Y = 208
+; limites da tela (rede de seguranca: quem segura o personagem sao as
+; paredes, isso so evita que X/Y deem a volta numa porta aberta)
+MIN_X = 8
+MAX_X = 232
+MIN_Y = 8
+MAX_Y = 216
+
+; colisao
+SOLID_TILE = $80        ; tiles >= $80 na nametable sao parede
+; hitbox do personagem, relativa a player_x/player_y (sprite de 16x16).
+; menor que o sprite pra passar nos corredores de 16 pixels sem
+; precisar alinhar no pixel; o topo fica mais baixo pra cabeca poder
+; "entrar" um pouco na parede de cima (visao de cima, estilo Zelda).
+HIT_LEFT   = 2
+HIT_RIGHT  = 13
+HIT_TOP    = 4
+HIT_BOTTOM = 15
+
+; salas (indice nas tabelas room_* de salas.s)
+ROOM_SPAWN   = 0
+ROOM_QUARTO2 = 1
+START_ROOM   = ROOM_SPAWN     ; sala onde o jogo comeca (combina com PLAYER_START_X/Y)
+
+; formato de uma porta na lista de portas da sala (offset de cada campo)
+DOOR_BTN  = 0
+DOOR_XMIN = 1
+DOOR_XMAX = 2
+DOOR_YMIN = 3
+DOOR_YMAX = 4
+DOOR_ROOM = 5
+DOOR_X    = 6
+DOOR_Y    = 7
+DOOR_SIZE = 8

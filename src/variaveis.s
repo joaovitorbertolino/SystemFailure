@@ -16,3 +16,14 @@ anim_timer:   .res 1    ; conta quadros, usado nas animacoes
 attack_timer: .res 1    ; > 0 enquanto o ataque acontece
 tile_base:    .res 1    ; tile de cima/esquerda do quadro atual
 attr_tmp:     .res 1    ; atributo dos 4 sprites (paleta + espelhamento)
+
+map_ptr:      .res 2    ; nametable da sala atual (usada pra colisao)
+col_ptr:      .res 2    ; ponteiro temporario da colisao
+col_x:        .res 1    ; pixel testado por tile_solid
+col_y:        .res 1
+test_x:       .res 1    ; posicao testada por box_solid
+test_y:       .res 1
+
+room:         .res 1    ; sala atual (ROOM_*)
+door_ptr:     .res 2    ; lista de portas da sala atual
+door_cur:     .res 2    ; porta sendo testada em check_doors
