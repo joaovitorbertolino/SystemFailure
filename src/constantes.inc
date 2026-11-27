@@ -55,6 +55,8 @@ HIT_LEFT   = 2
 HIT_RIGHT  = 13
 HIT_TOP    = 4
 HIT_BOTTOM = 15
+ASSIST     = 6          ; empurrao de quina: ate quantos pixels de erro o
+                        ; personagem desliza sozinho pra entrar num corredor
 
 ; salas (indice nas tabelas room_* de salas.s)
 ROOM_SPAWN   = 0

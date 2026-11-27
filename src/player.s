@@ -50,7 +50,10 @@
     dey
     sty test_y
     jsr box_solid
-    bcs @not_up             ; parede: nao anda
+    bcc @up_ok
+    jsr assist_x            ; parede: tenta deslizar pra abertura mais perto
+    jmp @not_up
+@up_ok:
     dec player_y
 @not_up:
 
@@ -71,7 +74,10 @@
     iny
     sty test_y
     jsr box_solid
-    bcs @not_down
+    bcc @down_ok
+    jsr assist_x
+    jmp @not_down
+@down_ok:
     inc player_y
 @not_down:
 
@@ -92,7 +98,10 @@
     lda player_y
     sta test_y
     jsr box_solid
-    bcs @not_left
+    bcc @left_ok
+    jsr assist_y
+    jmp @not_left
+@left_ok:
     dec player_x
 @not_left:
 
@@ -113,7 +122,10 @@
     lda player_y
     sta test_y
     jsr box_solid
-    bcs @not_right
+    bcc @right_ok
+    jsr assist_y
+    jmp @not_right
+@right_ok:
     inc player_x
 @not_right:
     rts

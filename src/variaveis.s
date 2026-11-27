@@ -23,6 +23,7 @@ col_x:        .res 1    ; pixel testado por tile_solid
 col_y:        .res 1
 test_x:       .res 1    ; posicao testada por box_solid
 test_y:       .res 1
+assist_d:     .res 1    ; distancia testada no empurrao de quina
 
 room:         .res 1    ; sala atual (ROOM_*)
 door_ptr:     .res 2    ; lista de portas da sala atual

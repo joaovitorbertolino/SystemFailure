@@ -95,3 +95,111 @@
 @done:
     rts
 .endproc
+
+; =============================================================================
+; Empurrao de quina: o personagem tentou andar e bateu na parede. Se existe
+; uma abertura a ate ASSIST pixels pro lado, ele desliza 1 pixel na direcao
+; dela. Repetindo a cada quadro, ele se alinha sozinho com o corredor e entra.
+; Sem isso, a hitbox de 12 px so entra num corredor de 16 px se estiver
+; alinhada com no maximo 4 px de erro.
+; =============================================================================
+
+; -----------------------------------------------------------------------------
+; assist_x: bloqueado andando pra cima/baixo. Entrada: test_y = Y que tentou.
+;           Procura X livre em player_x +-1, +-2, ... +-ASSIST.
+; -----------------------------------------------------------------------------
+.proc assist_x
+    ldx #1
+@loop:
+    stx assist_d
+    txa                     ; testa player_x + d
+    clc
+    adc player_x
+    sta test_x
+    jsr box_solid           ; nao altera X nem test_y
+    bcc @go_right
+    lda player_x            ; testa player_x - d
+    sec
+    sbc assist_d
+    sta test_x
+    jsr box_solid
+    bcc @go_left
+    ldx assist_d
+    inx
+    cpx #ASSIST+1
+    bne @loop
+    rts                     ; nenhuma abertura perto: fica parado
+
+@go_right:
+    ldx player_x            ; so desliza se o pixel do lado estiver livre
+    inx
+    stx test_x
+    lda player_y
+    sta test_y
+    jsr box_solid
+    bcs @done
+    inc player_x
+@done:
+    rts
+
+@go_left:
+    ldx player_x
+    dex
+    stx test_x
+    lda player_y
+    sta test_y
+    jsr box_solid
+    bcs @done
+    dec player_x
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+; assist_y: bloqueado andando pra esquerda/direita. Entrada: test_x = X que
+;           tentou. Procura Y livre em player_y +-1, +-2, ... +-ASSIST.
+; -----------------------------------------------------------------------------
+.proc assist_y
+    ldx #1
+@loop:
+    stx assist_d
+    txa                     ; testa player_y + d
+    clc
+    adc player_y
+    sta test_y
+    jsr box_solid           ; nao altera X nem test_x
+    bcc @go_down
+    lda player_y            ; testa player_y - d
+    sec
+    sbc assist_d
+    sta test_y
+    jsr box_solid
+    bcc @go_up
+    ldx assist_d
+    inx
+    cpx #ASSIST+1
+    bne @loop
+    rts
+
+@go_down:
+    ldy player_y
+    iny
+    sty test_y
+    lda player_x
+    sta test_x
+    jsr box_solid
+    bcs @done
+    inc player_y
+@done:
+    rts
+
+@go_up:
+    ldy player_y
+    dey
+    sty test_y
+    lda player_x
+    sta test_x
+    jsr box_solid
+    bcs @done
+    dec player_y
+    rts
+.endproc
