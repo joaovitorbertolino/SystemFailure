@@ -122,6 +122,7 @@ state_game:
     jsr update_player       ; le o controle e move o personagem
     jsr check_doors         ; encostou numa porta? troca de sala
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
+    jsr machado_update     ; atualiza o machado 
     jmp main_loop
 
 ; =============================================================================
@@ -137,6 +138,12 @@ state_game:
     sta player_dir
     lda #0
     sta anim_timer
+<<<<<<< HEAD
+=======
+    sta attack_timer
+    jsr draw_player
+    jsr machado_init
+>>>>>>> d944f62bee86d5e970039978cefe84ac83d63c73
 
     lda #1
     sta game_state
@@ -153,6 +160,7 @@ state_game:
 .include "salas.s"
 .include "controle.s"
 .include "ppu.s"
+.include "machado.s"
 
 .segment "CODE"
 
@@ -195,4 +203,5 @@ nmi:
 ; -----------------------------------------------------------------------------
 .segment "CHARS"
 .incbin "assets/Tiles/TitleSprites.chr"      ; $0000: tela inicial + sprites
+.incbin "assets/Tiles/TilesSprites_machado.chr" ; $0800: sprites do machado
 .incbin "assets/Tiles/Rooms.chr"   ; $1000: salas
