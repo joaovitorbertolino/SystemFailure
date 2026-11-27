@@ -106,6 +106,7 @@
     sta ptr+1
     sta map_ptr+1
     jsr fog_room_setup      ; copia a nametable, escondendo o que nao foi visto
+    jsr hud_room_setup      ; linha de cima: nome da sala + vida, itens e pontos
 
     ; --- portas ---
     ldx room

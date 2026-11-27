@@ -141,6 +141,7 @@ state_game:
     sta anim_timer
     sta attack_timer        ; machado_init desenha o machado e le attack_timer
     jsr machado_init        ; machado comeca no chao
+    jsr hud_init            ; vida cheia, sem itens, 0 pontos
 
     lda #1
     sta game_state
@@ -159,6 +160,7 @@ state_game:
 .include "controle.s"
 .include "ppu.s"
 .include "machado.s"
+.include "hud.s"
 
 .segment "CODE"
 
@@ -177,6 +179,13 @@ nmi:
     sta $4014
 
     jsr fog_flush           ; tiles que a nevoa descobriu neste quadro
+
+    lda hud_dirty           ; vida, itens ou pontos mudaram?
+    beq @no_hud
+    jsr hud_flush
+    lda #PPUCTRL_GAME       ; $2006 mexe na nametable da rolagem: restaura
+    sta $2000
+@no_hud:
 
     lda #$00
     sta $2005

@@ -80,3 +80,26 @@ DOOR_ROOM = 5
 DOOR_X    = 6
 DOOR_Y    = 7
 DOOR_SIZE = 8
+
+; HUD (hud.s): linha 0 da tela
+HP_MAX          = 3     ; coracoes
+HUD_DIGITS      = 6     ; digitos dos pontos
+HUD_COL         = 11    ; primeira coluna que o HUD reescreve
+HUD_LEN         = 21    ; colunas 11 a 31
+HUD_COL_HEARTS  = 11    ; 3 coracoes: colunas 11, 12, 13
+HUD_COL_KEY_GREEN = 15  ; o atributo da sala pinta essa coluna de verde
+HUD_COL_KEY_BLUE  = 17  ; ... e essa de azul
+HUD_COL_AXE     = 19
+HUD_COL_SCORE   = 26    ; 6 digitos: colunas 26 a 31
+
+; tiles do HUD em Rooms.chr
+HUD_TILE_0      = $2A   ; digito 0 (1 = $2B, ..., 9 = $33)
+HUD_HEART_FULL  = $35
+HUD_HEART_EMPTY = $36
+HUD_TILE_KEY    = $37
+HUD_TILE_AXE    = $38
+
+; itens (bits da variavel items)
+ITEM_KEY_GREEN  = %00000001
+ITEM_KEY_BLUE   = %00000010
+ITEM_AXE        = %00000100

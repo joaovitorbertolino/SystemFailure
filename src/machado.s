@@ -67,6 +67,8 @@ ax_vdy:     .res 1          ; deslocamento Y do quadro em relacao ao personagem 
 
     lda #$01                ; A <- 1. X, Y intactos
     sta ax_have             ; [ax_have] <- A: PEGOU o machado. A, X, Y intactos
+    lda #ITEM_AXE           ; A <- bit do machado. X, Y intactos
+    jsr hud_give_item       ; mostra o machado no HUD. Altera A, X
 
 @desenha:
     jmp machado_draw        ; desenha no chao ou na mao (tail call)

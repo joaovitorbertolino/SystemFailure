@@ -51,3 +51,17 @@ fog_lo:       .res 1
 .segment "BSS"
 fog_bits:     .res FOG_BYTES * NUM_ROOMS  ; tiles descobertos de cada sala
 fog_buf:      .res FOG_BUF_MAX * 3        ; fila pro NMI: alto, baixo, tile
+
+; -----------------------------------------------------------------------------
+; HUD (hud.s)
+; -----------------------------------------------------------------------------
+.segment "ZEROPAGE"
+hp:           .res 1    ; vida, 0 a HP_MAX
+items:        .res 1    ; bits ITEM_*
+hud_dirty:    .res 1    ; 1 = hud_buf pronto, o NMI manda pra PPU
+score_carry:  .res 1    ; vai um da soma dos pontos
+
+.segment "BSS"
+score:        .res HUD_DIGITS   ; pontos, 1 digito (0 a 9) por byte, o mais alto primeiro
+score_add:    .res HUD_DIGITS   ; pontos sendo somados (mesmo formato)
+hud_buf:      .res HUD_LEN      ; tiles das colunas 11 a 31 da linha 0
