@@ -105,7 +105,7 @@
     lda room_nam_hi, x
     sta ptr+1
     sta map_ptr+1
-    jsr load_nametable
+    jsr fog_room_setup      ; copia a nametable, escondendo o que nao foi visto
 
     ; --- portas ---
     ldx room
@@ -151,3 +151,4 @@ room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable
 room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable
 room_doors_lo: .byte <spawn_doors,     <quarto2_doors
 room_doors_hi: .byte >spawn_doors,     >quarto2_doors
+room_fog:      .byte 0,                1                ; 1 = sala com nevoa

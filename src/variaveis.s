@@ -28,3 +28,26 @@ assist_d:     .res 1    ; distancia testada no empurrao de quina
 room:         .res 1    ; sala atual (ROOM_*)
 door_ptr:     .res 2    ; lista de portas da sala atual
 door_cur:     .res 2    ; porta sendo testada em check_doors
+
+fog_on:       .res 1    ; 1 se a sala atual tem nevoa
+fog_direct:   .res 1    ; 1 = fog_reveal so marca os bits (tela desligada)
+fog_ptr:      .res 2    ; mapa de bits da sala atual
+fog_count:    .res 1    ; bytes na fila fog_buf (o NMI manda e zera)
+fog_n:        .res 1    ; bytes da fila sendo montada
+fog_x0:       .res 1    ; quadrado visivel, em tiles
+fog_x1:       .res 1
+fog_y0:       .res 1
+fog_y1:       .res 1
+fog_tx:       .res 1    ; tile sendo testado
+fog_ty:       .res 1
+fog_tmp:      .res 1
+fog_i:        .res 1
+fog_hi:       .res 1
+fog_lo:       .res 1
+
+; -----------------------------------------------------------------------------
+; Variaveis na RAM normal ($0300 em diante)
+; -----------------------------------------------------------------------------
+.segment "BSS"
+fog_bits:     .res FOG_BYTES * NUM_ROOMS  ; tiles descobertos de cada sala
+fog_buf:      .res FOG_BUF_MAX * 3        ; fila pro NMI: alto, baixo, tile

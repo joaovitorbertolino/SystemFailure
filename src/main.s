@@ -121,6 +121,7 @@ state_title:
 state_game:
     jsr update_player       ; le o controle e move o personagem
     jsr check_doors         ; encostou numa porta? troca de sala
+    jsr fog_update          ; descobre os tiles em volta do personagem
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
     jsr machado_update     ; atualiza o machado 
     jmp main_loop
@@ -154,6 +155,7 @@ state_game:
 .include "player.s"
 .include "colisao.s"
 .include "salas.s"
+.include "fog-of-war.s"
 .include "controle.s"
 .include "ppu.s"
 .include "machado.s"
@@ -165,12 +167,16 @@ state_game:
 ; =============================================================================
 nmi:
     pha
+    txa
+    pha
 
     ; OAM DMA: copia a pagina $0200 inteira (64 sprites) para a PPU
     lda #$00
     sta $2003
     lda #>OAM               ; = $02
     sta $4014
+
+    jsr fog_flush           ; tiles que a nevoa descobriu neste quadro
 
     lda #$00
     sta $2005
@@ -179,6 +185,8 @@ nmi:
     lda #1
     sta nmi_ready
 
+    pla
+    tax
     pla
     rti
 
