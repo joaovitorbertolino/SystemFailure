@@ -61,8 +61,10 @@ ASSIST     = 6          ; empurrao de quina: ate quantos pixels de erro o
 ; salas (indice nas tabelas room_* de salas.s)
 ROOM_SPAWN   = 0
 ROOM_QUARTO2 = 1
+ROOM_ENFERMARIA = 2
+ROOM_MAQUINAS = 3             ; reservado: a Sala de Maquinas ainda nao esta nas tabelas de salas.s
 START_ROOM   = ROOM_SPAWN     ; sala onde o jogo comeca (combina com PLAYER_START_X/Y)
-NUM_ROOMS    = 2              ; quantas salas existem (aumente ao criar uma sala nova)
+NUM_ROOMS    = 3              ; quantas salas existem (aumente ao criar uma sala nova)
 
 ; nevoa (fog-of-war.s)
 FOG_SIZE    = 6         ; lado do quadrado visivel, em tiles de 8x8 (minimo 2, maximo 6 com FOG_BUF_MAX = 32)

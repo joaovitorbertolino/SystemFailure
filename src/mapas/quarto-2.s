@@ -12,4 +12,5 @@ quarto2_nametable:
 ;          botao     x_min x_max y_min y_max  destino        x_novo y_novo
 quarto2_doors:
     .byte  BTN_UP,   104,  135,  0,    30,    ROOM_SPAWN,    112,   204  ; porta de cima -> embaixo do Spawn
+    .byte  BTN_RIGHT, 222, 255,  104,  135,   ROOM_ENFERMARIA, 24,  120  ; porta da direita -> esquerda da Enfermaria
     .byte  0                                                              ; fim da lista

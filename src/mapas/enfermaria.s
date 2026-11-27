@@ -1,0 +1,15 @@
+; =============================================================================
+;  enfermaria.s - dados da Enfermaria
+; =============================================================================
+.segment "RODATA"
+
+enfermaria_palette:
+    .incbin "assets/Enfermaria/Enfermaria.pal"
+enfermaria_nametable:
+    .incbin "assets/Enfermaria/Enfermaria.nam"
+
+; portas da Enfermaria (formato em salas.s)
+;          botao     x_min x_max y_min y_max  destino        x_novo y_novo
+enfermaria_doors:
+    .byte  BTN_LEFT, 0,    12,   104,  135,   ROOM_QUARTO2,  208,   120  ; porta da esquerda -> direita do Quarto 2
+    .byte  0                                                              ; fim da lista

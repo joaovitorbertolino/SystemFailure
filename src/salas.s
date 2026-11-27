@@ -145,11 +145,11 @@
 .segment "RODATA"
 
 ; tabelas das salas, na ordem dos numeros ROOM_* (0, 1, ...)
-;                    ROOM_SPAWN          ROOM_QUARTO2
-room_pal_lo:   .byte <spawn_palette,   <quarto2_palette
-room_pal_hi:   .byte >spawn_palette,   >quarto2_palette
-room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable
-room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable
-room_doors_lo: .byte <spawn_doors,     <quarto2_doors
-room_doors_hi: .byte >spawn_doors,     >quarto2_doors
-room_fog:      .byte 1,                1                ; 1 = sala com nevoa
+;                    ROOM_SPAWN          ROOM_QUARTO2         ROOM_ENFERMARIA
+room_pal_lo:   .byte <spawn_palette,   <quarto2_palette,   <enfermaria_palette
+room_pal_hi:   .byte >spawn_palette,   >quarto2_palette,   >enfermaria_palette
+room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable, <enfermaria_nametable
+room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable, >enfermaria_nametable
+room_doors_lo: .byte <spawn_doors,     <quarto2_doors,     <enfermaria_doors
+room_doors_hi: .byte >spawn_doors,     >quarto2_doors,     >enfermaria_doors
+room_fog:      .byte 1,                1,                  1   ; 1 = sala com nevoa

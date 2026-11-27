@@ -209,6 +209,7 @@ nmi:
 .include "titulo.s"
 .include "mapas/quarto-2.s"
 .include "mapas/spwan.s"
+.include "mapas/enfermaria.s"
 
 .segment "VECTORS"
 .word nmi
