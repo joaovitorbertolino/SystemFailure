@@ -121,6 +121,7 @@ state_title:
 state_game:
     jsr update_player       ; le o controle e move o personagem
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
+    jsr machado_update     ; atualiza o machado 
     jmp main_loop
 
 ; =============================================================================
@@ -160,6 +161,7 @@ state_game:
     sta anim_timer
     sta attack_timer
     jsr draw_player
+    jsr machado_init
 
     lda #1
     sta game_state
@@ -180,6 +182,7 @@ state_game:
 .include "player.s"
 .include "controle.s"
 .include "ppu.s"
+.include "machado.s"
 
 .segment "CODE"
 
@@ -221,4 +224,5 @@ nmi:
 ; -----------------------------------------------------------------------------
 .segment "CHARS"
 .incbin "assets/Tiles/TitleSprites.chr"      ; $0000: tela inicial + sprites
+.incbin "assets/Tiles/TilesSprites_machado.chr" ; $0800: sprites do machado
 .incbin "assets/Tiles/Rooms.chr"   ; $1000: salas
