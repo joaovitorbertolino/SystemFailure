@@ -126,6 +126,7 @@ state_game:
     jsr draw_player         ; escreve os 4 sprites na copia da OAM
     jsr machado_update     ; atualiza o machado 
     jsr chaves_update
+    jsr inimigos_update     ; zumbi persegue, mascarado fica parado
     jmp main_loop
 
 ; =============================================================================
@@ -145,6 +146,7 @@ state_game:
     jsr machado_init        ; machado comeca no chao
     jsr hud_init            ; vida cheia, sem itens, 0 pontos
     jsr chaves_init
+    jsr inimigos_init       ; zumbi volta pro comeco
 
     lda #1
     sta game_state
@@ -164,6 +166,7 @@ state_game:
 .include "ppu.s"
 .include "machado.s"
 .include "chaves.s"
+.include "inimigos.s"
 .include "hud.s"
 
 .segment "CODE"
