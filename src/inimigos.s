@@ -1,20 +1,23 @@
 ; =============================================================================
-;  inimigos.s - os dois inimigos (por enquanto so no Spawn)
+;  inimigos.s - os dois inimigos (zumbi em todas as salas, mascarado no Spawn)
 ;
 ;  O QUE FAZ
-;    - ZUMBI (16x24): faz a EMBOSCADA do GIF susto-1:
-;        1. ESPERA: fica parado no lugar dele, virado pro personagem, em pe
-;           e um tique de cabeca de vez em quando.
-;        2. OLHA:   quando a nevoa descobre o tile dos pes dele (o personagem chegou perto),
-;           ele congela por ZB_OLHA_QUADROS quadros.
-;        3. CORRE:  dispara atras do personagem a ZB_VEL/4 pixel por quadro (o personagem anda 1),
+;    - ZUMBI (16x24): aparece de surpresa, persegue por um tempo e some:
+;        1. SUMIDO: nao aparece. Depois de ZB_TEMPO_SUMIDO quadros, sorteia uma celula livre
+;           que esteja entre ZB_SPAWN_MIN e ZB_SPAWN_MAX celulas de caminho do personagem
+;           (nem colado nele, nem num lugar sem saida) e aparece la.
+;        2. OLHA:   congela por ZB_OLHA_QUADROS quadros, virado pro personagem.
+;        3. CORRE:  persegue o personagem a ZB_VEL/4 pixel por quadro (o personagem anda 1),
 ;           trocando o passo a cada ZB_PASSO quadros. ACHA O CAMINHO contornando as paredes
-;           (veja "CAMINHO" abaixo). Fica correndo pra sempre.
-;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar): a nevoa so decide quando
-;      ele dispara. Em sala sem nevoa ele dispara logo.
-;    - MASCARADO (16x16): fica parado no lugar dele, respirando (2 quadros).
+;           (veja "CAMINHO" abaixo). Depois de ZB_TEMPO_CORRE quadros, some (volta pro 1).
+;      Na 1a vez ele aparece ZB_TEMPO_PRIMEIRO quadros depois do START.
+;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar).
+;    - MASCARADO (16x16): fica parado no lugar dele (so no Spawn), respirando (2 quadros).
+;      Fica ESCONDIDO NA NEVOA: so aparece quando o personagem revela o tile do meio dele
+;      (e depois continua visivel, porque a nevoa nao volta).
 ;    - Por enquanto NENHUM dos dois machuca o personagem.
-;    - Nas outras salas os dois ficam escondidos.
+;    - O ZUMBI aparece em TODAS as salas. Quando o personagem troca de sala, o zumbi some
+;      (se estava aparecendo) e volta ZB_TEMPO_SUMIDO depois, num lugar sorteado da sala nova.
 ;
 ;  O QUE ALTERAR NO main.s (3 linhas):
 ;     .include "inimigos.s"        junto dos outros .include de rotinas
@@ -47,15 +50,20 @@
 ; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
-IN_SALA      = ROOM_SPAWN   ; sala onde os dois inimigos aparecem
+MS_SALA      = ROOM_SPAWN   ; sala do mascarado (o zumbi aparece em todas)
 IN_PALETA    = $02          ; paleta de sprite 2 (atributo da OAM)
 IN_OAM_ZUMBI = $50          ; byte da OAM do 1o sprite do zumbi (6 sprites = 24 bytes)
 IN_OAM_MASC  = $68          ; byte da OAM do 1o sprite do mascarado (4 sprites = 16 bytes)
 
-ZB_START_X   = 128          ; onde o zumbi comeca (canto de cima/esquerda do desenho de 16x24).
-ZB_START_Y   = 72           ; os pes dele ficam 8 pixels abaixo: (128, 80), no corredor do Spawn
 ZB_PES       = 8            ; distancia do topo do desenho ate o topo dos pes (16x16 de baixo)
-ZB_OLHA_QUADROS = 15        ; quanto tempo ele congela quando e descoberto (15 = 1/4 de segundo)
+ZB_TEMPO_PRIMEIRO = 180     ; quadros depois do START ate ele aparecer a 1a vez (60 = 1 segundo)
+ZB_TEMPO_CORRE    = 300     ; quanto tempo ele persegue antes de sumir (300 = 5 segundos)
+ZB_TEMPO_SUMIDO   = 480     ; quanto tempo fica sumido antes de aparecer de novo (480 = 8 segundos)
+ZB_SPAWN_MIN = 3            ; onde ele pode aparecer: entre 3 e 6 celulas (de 16 pixels) de
+ZB_SPAWN_MAX = 6            ; caminho ate o personagem (contando as voltas nas paredes). A nevoa
+                            ; mostra ~1 celula em volta do personagem, entao 3 ja nasce fora da
+                            ; visao; com ZB_VEL = 3 ele chega em ~1 a 2 segundos
+ZB_OLHA_QUADROS = 15        ; quanto tempo ele congela quando aparece (15 = 1/4 de segundo)
 ZB_PASSO     = 8            ; quadros de cada passo da corrida (o ciclo A-B dura 2 * ZB_PASSO)
 ZB_VEL       = 3            ; velocidade da corrida em QUARTOS de pixel por quadro:
                             ;   3 = 0,75 (mais lento que o personagem)   4 = 1 (igual ao personagem)
@@ -63,7 +71,7 @@ ZB_VEL       = 3            ; velocidade da corrida em QUARTOS de pixel por quad
                             ; (o personagem anda 1 pixel por quadro)
 
 ; estados do zumbi
-ZB_ESPERA    = 0
+ZB_SUMIDO    = 0
 ZB_OLHA      = 1
 ZB_CORRE     = 2
 
@@ -87,7 +95,10 @@ zb_y:       .res 1          ; Y do canto de cima/esquerda (os pes estao em zb_y 
 zb_dir:     .res 1          ; para onde ele esta virado (DIR_DOWN / UP / RIGHT / LEFT)
 zb_moveu:   .res 1          ; 1 se andou neste quadro (anima o passo), 0 se ficou parado
 zb_idx:     .res 1          ; inicio do quadro atual na tabela zb_tab_tile (quadro * 6)
-zb_estado:  .res 1          ; ZB_ESPERA / ZB_OLHA / ZB_CORRE
+zb_estado:  .res 1          ; ZB_SUMIDO / ZB_OLHA / ZB_CORRE
+zb_tempo:   .res 2          ; SUMIDO: quadros ate aparecer | CORRE: quadros ate sumir
+zb_rng:     .res 1          ; sorteio do lugar (LFSR de 8 bits, nunca 0)
+zb_tent:    .res 1          ; tentativas de sorteio neste quadro
 zb_cont:    .res 1          ; OLHA: quadros congelado | CORRE: posicao no ciclo do passo
 zb_acc:     .res 1          ; CORRE: quartos de pixel acumulados (anda 1 pixel a cada 4)
 zb_tx:      .res 1          ; CORRE: celula pra onde ele esta indo (pixel do canto, X dos pes)
@@ -119,14 +130,10 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 .segment "CODE"
 
 ; =============================================================================
-; inimigos_init: chamado uma vez em start_game. Poe o zumbi no comeco.
-; Altera A.
+; inimigos_init: chamado uma vez em start_game (depois de chaves_init).
+; O zumbi comeca sumido. Altera A.
 ; =============================================================================
 .proc inimigos_init
-    lda #ZB_START_X
-    sta zb_x
-    lda #ZB_START_Y
-    sta zb_y
     lda #DIR_LEFT
     sta zb_dir
     lda #$00
@@ -139,8 +146,23 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     lda #$FF
     sta zb_mapa_sala        ; paredes ainda nao lidas (le na 1a vez que entrar na sala)
     sta bfs_alvo
-    lda #ZB_ESPERA
+
+    ; semente do sorteio: o contador da tela inicial das chaves (depende de quanto tempo
+    ; o jogador esperou pra apertar START), embaralhado com o relogio. Nunca pode ser 0.
+    lda ck_rng
+    eor anim_timer
+    eor #$5A
+    bne :+
+    lda #$A5
+:
+    sta zb_rng
+
+    lda #ZB_SUMIDO
     sta zb_estado
+    lda #<ZB_TEMPO_PRIMEIRO
+    sta zb_tempo
+    lda #>ZB_TEMPO_PRIMEIRO
+    sta zb_tempo+1
     rts
 .endproc
 
@@ -150,32 +172,47 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; Altera A, X, Y.
 ; =============================================================================
 .proc inimigos_update
+    ; --- trocou de sala: le as paredes da sala nova; o zumbi some (e reaparece depois) ---
+    lda zb_mapa_sala
+    cmp room
+    beq @mesma_sala
+    jsr bfs_paredes
     lda room
-    cmp #IN_SALA
-    beq @nesta_sala
+    sta zb_mapa_sala
+    lda zb_estado
+    beq @mesma_sala         ; ja estava sumido: continua contando o tempo
+    lda #ZB_SUMIDO          ; estava aparecendo: some, e volta ZB_TEMPO_SUMIDO depois
+    sta zb_estado
+    lda #$00
+    sta zb_moveu
+    lda #<ZB_TEMPO_SUMIDO
+    sta zb_tempo
+    lda #>ZB_TEMPO_SUMIDO
+    sta zb_tempo+1
+@mesma_sala:
 
-    ; --- outra sala: esconde os 10 sprites (zumbi + mascarado, um atras do outro na OAM) ---
-    ldx #IN_OAM_ZUMBI
-    lda #$FF                ; Y = $FF: fora da tela
-@esconde:
-    sta OAM, x
-    inx
-    inx
-    inx
-    inx
-    cpx #(IN_OAM_MASC + 16)
-    bne @esconde
-    rts
-
-@nesta_sala:
+    ; --- o zumbi aparece em todas as salas ---
     jsr bfs_update          ; vai calculando o mapa de distancias
     jsr zumbi_pensa
     jsr zumbi_draw
+
+    ; --- o mascarado so na sala dele ---
+    lda room
+    cmp #MS_SALA
+    bne :+
     jmp mascarado_draw      ; tail call
+:
+    ldx #IN_OAM_MASC        ; outra sala: esconde os 4 sprites do mascarado
+    lda #$FF                ; Y = $FF: fora da tela
+    sta OAM+0, x
+    sta OAM+4, x
+    sta OAM+8, x
+    sta OAM+12, x
+    rts
 .endproc
 
 ; =============================================================================
-; zumbi_pensa: um quadro da emboscada (ESPERA -> OLHA -> CORRE). Altera A, X, Y.
+; zumbi_pensa: um quadro do zumbi (SUMIDO -> OLHA -> CORRE -> SUMIDO). Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_pensa
     lda zb_estado
@@ -183,12 +220,14 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     beq @olha
     bcs @corre
 
-    ; ---------- ESPERA: virado pro personagem, ate a nevoa descobrir os pes dele ----------
+    ; ---------- SUMIDO: espera o tempo e aparece num lugar sorteado ----------
     lda #$00
     sta zb_moveu
-    jsr zb_vira_lado
-    jsr zb_descoberto       ; C = 1 se o tile dos pes ja foi descoberto
+    jsr zb_conta            ; C = 1 quando o tempo acabou
     bcc @fim
+    jsr zb_sorteia_lugar    ; C = 1 se achou um lugar (senao tenta de novo no proximo quadro)
+    bcc @fim
+    jsr zb_vira_lado
     lda #ZB_OLHA
     sta zb_estado
     lda #$00
@@ -208,10 +247,26 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     sta zb_cont
     sta zb_acc
     sta zb_alvo_ok
+    lda #<ZB_TEMPO_CORRE
+    sta zb_tempo
+    lda #>ZB_TEMPO_CORRE
+    sta zb_tempo+1
     rts
 
-    ; ---------- CORRE: ZB_VEL quartos de pixel por quadro ----------
+    ; ---------- CORRE: ZB_VEL quartos de pixel por quadro, ate o tempo acabar ----------
 @corre:
+    jsr zb_conta            ; C = 1 quando o tempo acabou: some
+    bcc @correndo
+    lda #ZB_SUMIDO
+    sta zb_estado
+    lda #$00
+    sta zb_moveu
+    lda #<ZB_TEMPO_SUMIDO
+    sta zb_tempo
+    lda #>ZB_TEMPO_SUMIDO
+    sta zb_tempo+1
+    rts
+@correndo:
     inc zb_cont             ; ciclo do passo: 0 a 2*ZB_PASSO-1
     lda zb_cont
     cmp #(ZB_PASSO * 2)
@@ -305,44 +360,81 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 .endproc
 
 ; -----------------------------------------------------------------------------
-;  zb_descoberto: o tile dos pes do zumbi ja foi descoberto pela nevoa?
-;  Saida: C = 1 se sim (ou se a sala nao tem nevoa).  Altera A, X, Y.
-;    tile:  tx = (zb_x + 8) / 8     ty = (zb_y + ZB_PES + 8) / 8
-;    bit:   fog_ptr[ty*4 + tx/8], mascara fog_mask[tx AND 7] (fog-of-war.s)
+;  zb_conta: zb_tempo <- zb_tempo - 1 (16 bits, para no 0).
+;  Saida: C = 1 se o tempo acabou (zb_tempo = 0).  Altera A.
 ; -----------------------------------------------------------------------------
-.proc zb_descoberto
-    lda fog_on
-    bne @tem_nevoa
-    sec                     ; sala sem nevoa: conta como descoberto
+.proc zb_conta
+    lda zb_tempo
+    ora zb_tempo+1
+    beq @acabou             ; ja estava em 0
+    lda zb_tempo
+    bne :+
+    dec zb_tempo+1          ; byte de baixo vai dar a volta: tira 1 do de cima
+:
+    dec zb_tempo
+    lda zb_tempo
+    ora zb_tempo+1
+    beq @acabou
+    clc
     rts
-@tem_nevoa:
-    lda zb_y
-    clc
-    adc #(ZB_PES + 8)
+@acabou:
+    sec
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_aleatorio: A <- proximo numero do sorteio (1 a 255). LFSR de 8 bits, o mesmo
+;  das chaves (chaves.s). Altera A.
+; -----------------------------------------------------------------------------
+.proc zb_aleatorio
+    lda zb_rng
     lsr a
-    lsr a
-    lsr a                   ; A <- ty
+    bcc :+
+    eor #$B8
+:
+    sta zb_rng
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_sorteia_lugar: sorteia ate 8 celulas. A primeira que esteja entre ZB_SPAWN_MIN e
+;  ZB_SPAWN_MAX celulas de caminho do personagem (no mapa de distancias) vira a posicao
+;  do zumbi (pes no canto da celula).
+;  Saida: C = 1 se achou (se nao, o zumbi tenta de novo no proximo quadro).  Altera A, Y.
+; -----------------------------------------------------------------------------
+.proc zb_sorteia_lugar
+    lda #$08
+    sta zb_tent
+@loop:
+    jsr zb_aleatorio
+    cmp #240
+    bcs @prox               ; 240 a 255 nao sao celulas
+    tay
+    lda (bfs_pr), y         ; distancia dessa celula ate o personagem
+    cmp #ZB_SPAWN_MIN
+    bcc @prox               ; perto demais
+    cmp #(ZB_SPAWN_MAX + 1)
+    bcs @prox               ; longe demais, parede ($FE) ou sem caminho ($FF)
+    tya                     ; achou: pes no canto da celula
+    and #$F0
+    sec
+    sbc #ZB_PES
+    sta zb_y                ; zb_y = linha*16 - ZB_PES (a linha 0 e parede, entao nao fica negativo)
+    tya
     asl a
-    asl a                   ; A <- ty * 4
-    sta in_tmp
-    lda zb_x
+    asl a
+    asl a
+    asl a
+    sta zb_x                ; zb_x = coluna*16
+    lda #$00
+    sta zb_alvo_ok
+    sta zb_acc
+    sec
+    rts
+@prox:
+    dec zb_tent
+    bne @loop
     clc
-    adc #8
-    lsr a
-    lsr a
-    lsr a                   ; A <- tx
-    tax
-    lsr a
-    lsr a
-    lsr a                   ; A <- tx / 8
-    ora in_tmp
-    tay                     ; Y <- byte do mapa de bits
-    txa
-    and #%00000111
-    tax
-    lda (fog_ptr), y
-    and fog_mask, x
-    cmp #$01                ; C = 1 se o bit estava ligado
     rts
 .endproc
 
@@ -616,13 +708,6 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; Altera A, X, Y.
 ; =============================================================================
 .proc bfs_update
-    lda zb_mapa_sala
-    cmp room
-    beq @tem_paredes
-    jsr bfs_paredes
-    lda room
-    sta zb_mapa_sala
-@tem_paredes:
     jsr cel_player
     cmp bfs_alvo
     beq @continua
@@ -908,6 +993,21 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_draw
+    ; --- sumido: esconde os 6 sprites ---
+    lda zb_estado
+    bne @aparece            ; ZB_SUMIDO = 0
+    ldx #IN_OAM_ZUMBI
+    lda #$FF
+@esconde:
+    sta OAM, x
+    inx
+    inx
+    inx
+    inx
+    cpx #(IN_OAM_ZUMBI + 24)
+    bne @esconde
+    rts
+@aparece:
     ; --- qual quadro ---
     ldx zb_dir
     lda zb_estado
@@ -1002,11 +1102,56 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     rts
 .endproc
 
+; -----------------------------------------------------------------------------
+;  in_revelado: o tile (coluna X, linha A) da nametable ja foi revelado pela nevoa?
+;  Saida: C = 1 se sim (ou se a sala nao tem nevoa).  Altera A, X, Y.
+;    bit: fog_ptr[linha*4 + coluna/8], mascara fog_mask[coluna AND 7] (fog-of-war.s)
+; -----------------------------------------------------------------------------
+.proc in_revelado
+    pha
+    lda fog_on
+    bne @tem_nevoa
+    pla
+    sec                     ; sala sem nevoa: tudo visivel
+    rts
+@tem_nevoa:
+    pla
+    asl a
+    asl a                   ; A <- linha * 4
+    sta in_tmp
+    txa
+    lsr a
+    lsr a
+    lsr a                   ; A <- coluna / 8
+    ora in_tmp
+    tay                     ; Y <- byte do mapa de bits
+    txa
+    and #%00000111
+    tax
+    lda (fog_ptr), y
+    and fog_mask, x
+    cmp #$01                ; C = 1 se o bit estava ligado
+    rts
+.endproc
+
 ; =============================================================================
 ; mascarado_draw: escreve os 4 sprites (2x2) do mascarado parado. Ele respira
 ; trocando de quadro a cada 32 quadros. Altera A, X.
 ; =============================================================================
 .proc mascarado_draw
+    ; --- escondido na nevoa ate o personagem revelar o tile do meio dele ---
+    ldx #((MS_X + 8) / 8)
+    lda #((MS_Y + 8) / 8)
+    jsr in_revelado         ; C = 1 se ja foi revelado
+    bcs @aparece
+    ldx #IN_OAM_MASC
+    lda #$FF                ; Y = $FF: fora da tela
+    sta OAM+0, x
+    sta OAM+4, x
+    sta OAM+8, x
+    sta OAM+12, x
+    rts
+@aparece:
     ldx #IN_OAM_MASC
 
     lda #MS_Y               ; --- Y ---
