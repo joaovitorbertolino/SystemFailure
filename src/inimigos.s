@@ -2,11 +2,17 @@
 ;  inimigos.s - os dois inimigos (por enquanto so no Spawn)
 ;
 ;  O QUE FAZ
-;    - ZUMBI (16x24): persegue o personagem. Anda 1 pixel a cada 2 quadros (metade da
-;      velocidade do personagem) e respeita as paredes. Primeiro tenta andar em X, depois em Y.
-;      Ele e "burro": vai em linha reta na direcao do personagem, entao pode ficar preso
-;      atras de uma parede.
-;    - MASCARADO (16x16): fica parado no lugar dele. A furadeira gira (2 quadros).
+;    - ZUMBI (16x24): faz a EMBOSCADA do GIF susto-1:
+;        1. ESPERA: fica parado no lugar dele, virado pro personagem, com a perna quebrada
+;           e um tique de cabeca de vez em quando.
+;        2. OLHA:   quando a nevoa descobre o tile dos pes dele (o personagem chegou perto),
+;           ele congela por ZB_OLHA_QUADROS quadros.
+;        3. CORRE:  dispara atras do personagem a ZB_VEL/4 pixel por quadro (o personagem anda 1),
+;           trocando o passo a cada ZB_PASSO quadros. Respeita as paredes e vai em linha reta
+;           (pode ficar preso atras de uma parede). Fica correndo pra sempre.
+;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar): a nevoa so decide quando
+;      ele dispara. Em sala sem nevoa ele dispara logo.
+;    - MASCARADO (16x16): fica parado no lugar dele, respirando (2 quadros).
 ;    - Por enquanto NENHUM dos dois machuca o personagem.
 ;    - Nas outras salas os dois ficam escondidos.
 ;
@@ -15,7 +21,8 @@
 ;     start_game:  jsr inimigos_init     (depois de jsr chaves_init)
 ;     state_game:  jsr inimigos_update   (depois de jsr chaves_update)
 ;
-;  Desenho: TitleSprites.chr. Zumbi: $2A-$2F, $3A-$3F, $70-$7A. Mascarado: $26-$29, $36-$39.
+;  Desenho: TitleSprites.chr. Zumbi: $07-$0A, $2A-$2F, $34-$35, $3A-$3F, $70-$7F.
+;  Mascarado: $26-$29, $36-$39.
 ;  Cores: paleta de sprite 2 do ppu.s ("inimigo que persegue") nos dois.
 ;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | ZUMBI $50-$67 | MASCARADO $68-$77
 ;
@@ -35,11 +42,22 @@ IN_OAM_MASC  = $68          ; byte da OAM do 1o sprite do mascarado (4 sprites =
 ZB_START_X   = 128          ; onde o zumbi comeca (canto de cima/esquerda do desenho de 16x24).
 ZB_START_Y   = 72           ; os pes dele ficam 8 pixels abaixo: (128, 80), no corredor do Spawn
 ZB_PES       = 8            ; distancia do topo do desenho ate o topo dos pes (16x16 de baixo)
+ZB_OLHA_QUADROS = 15        ; quanto tempo ele congela quando e descoberto (15 = 1/4 de segundo)
+ZB_PASSO     = 8            ; quadros de cada passo da corrida (o ciclo A-B dura 2 * ZB_PASSO)
+ZB_VEL       = 4            ; velocidade da corrida em QUARTOS de pixel por quadro:
+                            ;   3 = 0,75 (mais lento que o personagem)   4 = 1 (igual ao personagem)
+                            ;   5 = 1,25    6 = 1,5 (o do GIF, rapido demais)
+                            ; (o personagem anda 1 pixel por quadro)
+
+; estados do zumbi
+ZB_ESPERA    = 0
+ZB_OLHA      = 1
+ZB_CORRE     = 2
 
 MS_X         = 112          ; onde o mascarado fica parado (canto de cima/esquerda), na sala do meio
 MS_Y         = 112
 MS_TILE_A    = $26          ; quadro A do mascarado (2x2: T, T+1, T+$10, T+$11)
-MS_TILE_B    = $28          ; quadro B (a broca gira)
+MS_TILE_B    = $28          ; quadro B (respira: o corpo desce 1 pixel)
 
 ; -----------------------------------------------------------------------------
 ;  Variaveis na Zero Page (prefixo zb_ = zumbi, in_ = temporarias dos inimigos)
@@ -50,6 +68,9 @@ zb_y:       .res 1          ; Y do canto de cima/esquerda (os pes estao em zb_y 
 zb_dir:     .res 1          ; para onde ele esta virado (DIR_DOWN / UP / RIGHT / LEFT)
 zb_moveu:   .res 1          ; 1 se andou neste quadro (anima o passo), 0 se ficou parado
 zb_idx:     .res 1          ; inicio do quadro atual na tabela zb_tab_tile (quadro * 6)
+zb_estado:  .res 1          ; ZB_ESPERA / ZB_OLHA / ZB_CORRE
+zb_cont:    .res 1          ; OLHA: quadros congelado | CORRE: posicao no ciclo do passo
+zb_acc:     .res 1          ; CORRE: quartos de pixel acumulados (anda 1 pixel a cada 4)
 in_attr:    .res 1          ; atributo dos sprites (paleta + espelhamento)
 in_xor:     .res 1          ; 1 = espelhado: troca a coluna da esquerda pela da direita
 in_tmp:     .res 1
@@ -65,10 +86,14 @@ in_tmp:     .res 1
     sta zb_x
     lda #ZB_START_Y
     sta zb_y
-    lda #DIR_DOWN
+    lda #DIR_LEFT
     sta zb_dir
     lda #$00
     sta zb_moveu
+    sta zb_cont
+    sta zb_acc
+    lda #ZB_ESPERA
+    sta zb_estado
     rts
 .endproc
 
@@ -96,26 +121,179 @@ in_tmp:     .res 1
     rts
 
 @nesta_sala:
-    jsr zumbi_move
+    jsr zumbi_pensa
     jsr zumbi_draw
     jmp mascarado_draw      ; tail call
 .endproc
 
 ; =============================================================================
-; zumbi_move: anda 1 pixel na direcao do personagem (em X e depois em Y), se nao
-; bater na parede. So anda nos quadros pares (metade da velocidade).
-; Os pes do zumbi (zb_y + ZB_PES) perseguem os pes do personagem (player_y).
-; Altera A, X, Y.
+; zumbi_pensa: um quadro da emboscada (ESPERA -> OLHA -> CORRE). Altera A, X, Y.
 ; =============================================================================
-.proc zumbi_move
+.proc zumbi_pensa
     lda #$00
     sta zb_moveu
+    lda zb_estado
+    cmp #ZB_OLHA
+    beq @olha
+    bcs @corre
 
-    lda anim_timer
-    and #%00000001
-    beq @x                  ; quadro par: anda
-    rts                     ; quadro impar: fica parado (mas continua no passo da animacao)
+    ; ---------- ESPERA: virado pro personagem, ate a nevoa descobrir os pes dele ----------
+    jsr zb_vira_lado
+    jsr zb_descoberto       ; C = 1 se o tile dos pes ja foi descoberto
+    bcc @fim
+    lda #ZB_OLHA
+    sta zb_estado
+    lda #$00
+    sta zb_cont
+@fim:
+    rts
 
+    ; ---------- OLHA: congelado ----------
+@olha:
+    inc zb_cont
+    lda zb_cont
+    cmp #ZB_OLHA_QUADROS
+    bcc @fim
+    lda #ZB_CORRE
+    sta zb_estado
+    lda #$00
+    sta zb_cont
+    sta zb_acc
+    rts
+
+    ; ---------- CORRE: ZB_VEL quartos de pixel por quadro ----------
+@corre:
+    inc zb_cont             ; ciclo do passo: 0 a 2*ZB_PASSO-1
+    lda zb_cont
+    cmp #(ZB_PASSO * 2)
+    bcc :+
+    lda #$00
+    sta zb_cont
+:
+    lda zb_acc              ; junta ZB_VEL quartos de pixel...
+    clc
+    adc #ZB_VEL
+    sta zb_acc
+@passos:
+    lda zb_acc              ; ...e anda 1 pixel a cada 4 juntados
+    cmp #$04
+    bcc @virar
+    sbc #$04                ; (o Carry ja esta em 1, vindo do cmp)
+    sta zb_acc
+    jsr zumbi_passo
+    jmp @passos
+@virar:
+    jmp zb_vira             ; vira pro lado em que o personagem esta mais longe (tail call)
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_vira_lado: zb_dir <- DIR_LEFT ou DIR_RIGHT, pro lado do personagem. Se estao no
+;  mesmo X, mantem a direcao (senao ele virava pra direita do nada). Altera A.
+; -----------------------------------------------------------------------------
+.proc zb_vira_lado
+    lda player_x
+    cmp zb_x
+    beq @fim                ; mesmo X: nao vira
+    lda #DIR_RIGHT
+    bcs :+                  ; player_x > zb_x: direita
+    lda #DIR_LEFT
+:
+    sta zb_dir
+@fim:
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_vira: so muda de direcao se o zumbi andou. Fica de LADO se a distancia em X for
+;  maior ou igual a distancia em Y; senao fica de frente/costas. Assim ele nao fica
+;  trocando de pose a cada pixel quando anda na diagonal.  Altera A.
+; -----------------------------------------------------------------------------
+.proc zb_vira
+    lda zb_moveu
+    beq @fim                ; parado: mantem a pose
+    lda zb_x                ; in_tmp <- |zb_x - player_x|
+    sec
+    sbc player_x
+    bcs :+
+    eor #$FF
+    adc #$01
+:
+    sta in_tmp
+    lda zb_y                ; A <- |pes do zumbi - player_y|
+    clc
+    adc #ZB_PES
+    sec
+    sbc player_y
+    bcs :+
+    eor #$FF
+    adc #$01
+:
+    cmp in_tmp
+    beq @lado               ; empate: de lado
+    bcc @lado               ; dy < dx: de lado
+    lda zb_y                ; dy > dx: cima ou baixo
+    clc
+    adc #ZB_PES
+    cmp player_y
+    lda #DIR_DOWN
+    bcc :+                  ; pes acima do personagem: desce
+    lda #DIR_UP
+:
+    sta zb_dir
+@fim:
+    rts
+@lado:
+    jmp zb_vira_lado        ; tail call
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_descoberto: o tile dos pes do zumbi ja foi descoberto pela nevoa?
+;  Saida: C = 1 se sim (ou se a sala nao tem nevoa).  Altera A, X, Y.
+;    tile:  tx = (zb_x + 8) / 8     ty = (zb_y + ZB_PES + 8) / 8
+;    bit:   fog_ptr[ty*4 + tx/8], mascara fog_mask[tx AND 7] (fog-of-war.s)
+; -----------------------------------------------------------------------------
+.proc zb_descoberto
+    lda fog_on
+    bne @tem_nevoa
+    sec                     ; sala sem nevoa: conta como descoberto
+    rts
+@tem_nevoa:
+    lda zb_y
+    clc
+    adc #(ZB_PES + 8)
+    lsr a
+    lsr a
+    lsr a                   ; A <- ty
+    asl a
+    asl a                   ; A <- ty * 4
+    sta in_tmp
+    lda zb_x
+    clc
+    adc #8
+    lsr a
+    lsr a
+    lsr a                   ; A <- tx
+    tax
+    lsr a
+    lsr a
+    lsr a                   ; A <- tx / 8
+    ora in_tmp
+    tay                     ; Y <- byte do mapa de bits
+    txa
+    and #%00000111
+    tax
+    lda (fog_ptr), y
+    and fog_mask, x
+    cmp #$01                ; C = 1 se o bit estava ligado
+    rts
+.endproc
+
+; =============================================================================
+; zumbi_passo: anda 1 pixel na direcao do personagem (em X e depois em Y), se nao
+; bater na parede. Os pes do zumbi (zb_y + ZB_PES) perseguem os pes do personagem
+; (player_y). Poe zb_moveu = 1 se andou.  Altera A, X, Y.
+; =============================================================================
+.proc zumbi_passo
     ; ---------- X ----------
 @x:
     lda zb_x
@@ -130,8 +308,6 @@ in_tmp:     .res 1
     jsr zb_bate             ; C = 1 se bate
     bcs @y
     inc zb_x
-    lda #DIR_RIGHT
-    sta zb_dir
     lda #$01
     sta zb_moveu
     jmp @y
@@ -144,8 +320,6 @@ in_tmp:     .res 1
     jsr zb_bate
     bcs @y
     dec zb_x
-    lda #DIR_LEFT
-    sta zb_dir
     lda #$01
     sta zb_moveu
 
@@ -166,8 +340,7 @@ in_tmp:     .res 1
     jsr zb_bate
     bcs @fim
     inc zb_y
-    lda #DIR_DOWN
-    jmp @virou_y
+    jmp @andou
 
 @cima:
     lda zb_x                ; --- sobe: testa (x, y-1) ---
@@ -178,15 +351,8 @@ in_tmp:     .res 1
     jsr zb_bate
     bcs @fim
     dec zb_y
-    lda #DIR_UP
 
-@virou_y:
-    ; so vira pra cima/baixo se nao andou em X neste quadro
-    ; (andando na diagonal ele continua de lado, com os bracos esticados)
-    ldx zb_moveu
-    bne @ja_virou
-    sta zb_dir
-@ja_virou:
+@andou:
     lda #$01
     sta zb_moveu
 @fim:
@@ -213,20 +379,45 @@ in_tmp:     .res 1
 ; Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_draw
-    ; --- qual quadro: direcao + passo ---
+    ; --- qual quadro ---
     ldx zb_dir
-    lda zb_tab_base, x      ; A <- inicio do quadro A desta direcao (quadro * 6)
-    sta zb_idx
+    lda zb_estado
+    cmp #ZB_OLHA
+    bne :+
+    lda #ZB_Q_PARADO        ; OLHA: congelado, sem tique
+    jmp @tem_quadro
+:
     lda zb_moveu
-    beq @sem_passo          ; parado: fica no quadro A
+    bne @andando
+
+    ; parado (ESPERA, ou CORRE sem conseguir andar): de frente/costas fica no quadro A;
+    ; de lado, perna quebrada com o tique
+    cpx #DIR_RIGHT
+    bcs @parado_lado        ; DIR_RIGHT ou DIR_LEFT
+    lda zb_tab_base, x
+    jmp @tem_quadro
+@parado_lado:
     lda anim_timer
-    and #%00010000          ; troca o passo a cada 16 quadros (ele anda devagar)
-    beq @sem_passo
-    lda zb_idx
+    and #%00111100          ; tique: 4 quadros a cada 64 (~1 segundo)
+    bne @sem_tique
+    lda #ZB_Q_TIQUE
+    jmp @tem_quadro
+@sem_tique:
+    lda #ZB_Q_PARADO
+    jmp @tem_quadro
+
+@andando:                   ; correndo: passo A na 1a metade do ciclo, B na 2a
+    lda zb_cont
+    cmp #ZB_PASSO
+    bcc @passo_a
+    lda zb_tab_base, x
     clc
     adc #$06                ; quadro B = o proximo da tabela
-    sta zb_idx
-@sem_passo:
+    jmp @tem_quadro
+@passo_a:
+    lda zb_tab_base, x      ; quadro A desta direcao
+@tem_quadro:
+    sta zb_idx              ; inicio do quadro na tabela (quadro * 6)
 
     ; --- atributo e espelhamento ---
     lda zb_tab_attr, x
@@ -283,8 +474,8 @@ in_tmp:     .res 1
 .endproc
 
 ; =============================================================================
-; mascarado_draw: escreve os 4 sprites (2x2) do mascarado parado. A broca gira
-; trocando de quadro a cada 8 quadros. Altera A, X.
+; mascarado_draw: escreve os 4 sprites (2x2) do mascarado parado. Ele respira
+; trocando de quadro a cada 32 quadros. Altera A, X.
 ; =============================================================================
 .proc mascarado_draw
     ldx #IN_OAM_MASC
@@ -310,7 +501,7 @@ in_tmp:     .res 1
     sta OAM+14, x
 
     lda anim_timer          ; --- tiles: T, T+1, T+$10, T+$11 ---
-    and #%00001000
+    and #%00100000          ; respira a cada 32 quadros, igual ao idle do personagem
     beq @quadro_a
     lda #MS_TILE_B
     jmp @tem_tile
@@ -336,13 +527,18 @@ in_tmp:     .res 1
 .segment "RODATA"
 
 ; tiles do zumbi: 6 por quadro (cima/esq, cima/dir, meio/esq, meio/dir, baixo/esq, baixo/dir)
+; ($00 = tile vazio, pedaco transparente do desenho)
 zb_tab_tile:
     .byte $2A, $2B, $3A, $3B, $70, $71      ; 0: baixo A
     .byte $2A, $2B, $72, $3B, $73, $74      ; 1: baixo B
     .byte $2C, $2D, $3C, $3D, $70, $71      ; 2: cima A
     .byte $2C, $2D, $75, $3D, $73, $74      ; 3: cima B
-    .byte $2E, $2F, $3E, $3F, $76, $77      ; 4: direita A
-    .byte $2E, $2F, $3E, $78, $79, $7A      ; 5: direita B
+    .byte $76, $77, $78, $79, $7A, $7B      ; 4: correndo de lado A
+    .byte $7C, $7D, $7E, $7F, $34, $35      ; 5: correndo de lado B
+    .byte $2E, $2F, $3E, $3F, $07, $08      ; 6: parado de lado (perna quebrada)
+    .byte $09, $0A, $3E, $3F, $07, $08      ; 7: tique (a cabeca da um tranco pra tras)
+ZB_Q_PARADO = 6*6
+ZB_Q_TIQUE  = 7*6
 
 ; por direcao (DIR_DOWN, DIR_UP, DIR_RIGHT, DIR_LEFT):
 zb_tab_base:  .byte 0*6, 2*6, 4*6, 4*6       ; quadro A da direcao (a esquerda usa o da direita...)
