@@ -32,7 +32,7 @@
     lda room_fog, x
     sta fog_on
     bne @fog
-    jmp load_nametable      ; sala sem nevoa: copia tudo (termina com rts)
+    jmp porta_load_nametable ; sala sem nevoa: copia tudo, com as portas certas (termina com rts)
 
 @fog:
     lda fog_mem_lo, x       ; mapa de bits desta sala
@@ -75,6 +75,7 @@
     bcs @show
     lda #FOG_TILE           ; nao descoberto: tile vazio
 @show:
+    jsr porta_tile          ; PORTAS: aberta ou fechada, conforme os itens (FOG_TILE passa sem mudar)
     sta $2007
     iny
     cpy #8
@@ -241,6 +242,7 @@
     sty fog_i               ; guarda o byte do mapa de bits
     ldy fog_lo
     lda (col_ptr), y
+    jsr porta_tile          ; PORTAS: aberta ou fechada, conforme os itens do jogador
     sta fog_buf+2, x
     ldy fog_i
 

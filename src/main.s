@@ -166,6 +166,7 @@ state_game:
 .include "ppu.s"
 .include "machado.s"
 .include "chaves.s"
+.include "portas.s"
 .include "inimigos.s"
 .include "hud.s"
 
@@ -213,6 +214,7 @@ nmi:
 .include "mapas/quarto-2.s"
 .include "mapas/spwan.s"
 .include "mapas/enfermaria.s"
+.include "mapas/maquinas.s"
 
 .segment "VECTORS"
 .word nmi

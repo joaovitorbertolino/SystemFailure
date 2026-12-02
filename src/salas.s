@@ -53,6 +53,15 @@
     cmp player_y
     bcc @next               ; y > y_max
 
+    ; --- a sala de destino esta trancada? (room_need = itens exigidos para entrar) ---
+    ldy #DOOR_ROOM
+    lda (door_cur), y       ; A <- sala de destino
+    tax                     ; X <- sala de destino
+    lda room_need, x        ; A <- itens que o jogador precisa ter (0 = sala livre)
+    and items               ; A <- os que ele tem
+    eor room_need, x        ; A <- os que ainda faltam (0 = tem todos)
+    bne @next               ; falta algum item? a porta continua trancada: nao entra
+
     ; --- entrou: posiciona o personagem e carrega a sala nova ---
     ldy #DOOR_X
     lda (door_cur), y
@@ -145,11 +154,12 @@
 .segment "RODATA"
 
 ; tabelas das salas, na ordem dos numeros ROOM_* (0, 1, ...)
-;                    ROOM_SPAWN          ROOM_QUARTO2         ROOM_ENFERMARIA
-room_pal_lo:   .byte <spawn_palette,   <quarto2_palette,   <enfermaria_palette
-room_pal_hi:   .byte >spawn_palette,   >quarto2_palette,   >enfermaria_palette
-room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable, <enfermaria_nametable
-room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable, >enfermaria_nametable
-room_doors_lo: .byte <spawn_doors,     <quarto2_doors,     <enfermaria_doors
-room_doors_hi: .byte >spawn_doors,     >quarto2_doors,     >enfermaria_doors
-room_fog:      .byte 1,                1,                  1   ; 1 = sala com nevoa
+;                    ROOM_SPAWN          ROOM_QUARTO2         ROOM_ENFERMARIA        ROOM_MAQUINAS
+room_pal_lo:   .byte <spawn_palette,   <quarto2_palette,   <enfermaria_palette,   <maquinas_palette
+room_pal_hi:   .byte >spawn_palette,   >quarto2_palette,   >enfermaria_palette,   >maquinas_palette
+room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable, <enfermaria_nametable, <maquinas_nametable
+room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable, >enfermaria_nametable, >maquinas_nametable
+room_doors_lo: .byte <spawn_doors,     <quarto2_doors,     <enfermaria_doors,     <maquinas_doors
+room_doors_hi: .byte >spawn_doors,     >quarto2_doors,     >enfermaria_doors,     >maquinas_doors
+room_fog:      .byte 1,                1,                  1,                     1   ; 1 = sala com nevoa
+; (room_need, a tabela dos itens exigidos para entrar em cada sala, fica em portas.s)

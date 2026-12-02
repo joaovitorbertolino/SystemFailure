@@ -37,6 +37,7 @@
 ; -----------------------------------------------------------------------------
 CK_OAM     = $30            ; byte da OAM onde ficam os sprites da chave 0; a chave 1 vem 16 bytes depois
 CK_LUGARES = 3              ; quantos lugares possiveis cada chave tem
+CK_PERTO   = 12             ; distancia (pixels) para o personagem pegar a chave (a mesma do machado)
 
 ; A Sala de Maquinas ainda nao esta ligada ao jogo. Quando voces criarem a constante ROOM_MAQUINAS
 ; no constantes.inc (junto de ROOM_SPAWN e ROOM_QUARTO2), esta linha deixa de valer sozinha.
@@ -52,6 +53,7 @@ ck_rng:     .res 1          ; contador na tela inicial; depois do START vira o e
 ck_spot:    .res 2          ; lugar sorteado de cada chave (0, 1 ou 2): [0] = verde, [1] = azul
 ck_x:       .res 1          ; X da chave que esta sendo desenhada
 ck_y:       .res 1          ; Y da chave que esta sendo desenhada (no chao, depois menos a subida)
+ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_item altera o X)
 
 .segment "CODE"
 
@@ -163,6 +165,45 @@ ck_y:       .res 1          ; Y da chave que esta sendo desenhada (no chao, depo
     lda ck_tab_y, y         ; A <- Y desse lugar (a chave no chao). X, Y intactos
     sta ck_y                ; [ck_y] <- A. A, X, Y intactos
 
+    ; --- esta chave pode ser pega? (ck_tab_item = 0 significa "ainda nao"; a chave azul fica assim por enquanto) ---
+    lda ck_tab_item, x      ; A <- bit do item desta chave (ITEM_KEY_GREEN...), ou 0. X, Y intactos
+    beq @desenha            ; 0? so desenha, nao da pra pegar. A, X, Y intactos
+    and items               ; A <- esse bit, se o jogador ja o tem. Z = 1 se nao tem. X, Y intactos
+    bne @ja_pegou           ; ja pegou? a chave sai da tela. A, X, Y intactos
+
+    ; --- perto em X?  |player_x - ck_x| < CK_PERTO  (conta em 8 bits, sem sinal) ---
+    lda player_x            ; A <- X do personagem. X, Y intactos
+    sec                     ; C <- 1, antes de subtrair. A, X, Y intactos
+    sbc ck_x                ; A <- player_x - X da chave (pode dar a volta se negativo). X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc #CK_PERTO           ; A <- A + CK_PERTO: perto = resultado entre 0 e 2*CK_PERTO-1. X, Y intactos
+    cmp #(CK_PERTO*2)       ; C = 1 se longe. X, Y intactos
+    bcs @desenha            ; longe em X? nao pegou. A, X, Y intactos
+    ; --- perto em Y? ---
+    lda player_y            ; A <- Y do personagem. X, Y intactos
+    sec                     ; C <- 1. A, X, Y intactos
+    sbc ck_y                ; A <- player_y - Y da chave. X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc #CK_PERTO           ; A <- A + CK_PERTO. X, Y intactos
+    cmp #(CK_PERTO*2)       ; C = 1 se longe. X, Y intactos
+    bcs @desenha            ; longe em Y? nao pegou. A, X, Y intactos
+
+    ; --- PEGOU: o item vai para o jogador e o icone do HUD acende ---
+    stx ck_n                ; guarda o numero da chave (hud_give_item altera X). A, X, Y intactos
+    lda ck_tab_item, x      ; A <- bit do item desta chave. X, Y intactos
+    jsr hud_give_item       ; items <- items OU A; monta o HUD (acende o icone). Altera A, X. Y intacto
+    ldx ck_n                ; X <- numero da chave de volta. A, Y intactos
+@ja_pegou:
+    jsr ck_oam_idx          ; Y <- posicao desta chave na OAM. Altera A, Y. X intacto
+    lda #$FF                ; A <- $FF: Y fora da tela (esconde a chave). X, Y intactos
+    sta OAM+0, y            ; [OAM+0] <- A: esconde cima/esquerda. A, X, Y intactos
+    sta OAM+4, y            ; [OAM+4] <- A: esconde cima/direita. A, X, Y intactos
+    sta OAM+8, y            ; [OAM+8] <- A: esconde baixo/esquerda. A, X, Y intactos
+    sta OAM+12, y           ; [OAM+12] <- A: esconde baixo/direita. A, X, Y intactos
+    rts                     ; volta. A = $FF
+
+@desenha:
+
     ; --- quanto a chave subiu neste quadro (0 a 3 pixels) ---
     lda anim_timer          ; A <- relogio das animacoes. X, Y intactos
     lsr a                   ; A <- A / 2. X, Y intactos
@@ -231,6 +272,9 @@ ck_tab_tile:  .byte $30, $32        ; tile de cima/esquerda (verde $30-$41, azul
 ck_tab_attr:  .byte $01, $00        ; paleta de sprite: 1 = verde, 0 = azul (as que o ppu.s ja tem)
 ck_tab_fase:  .byte   0,   4        ; em que passo do ciclo a chave comeca (a azul esta no meio)
 ck_tab_ini:   .byte   0, CK_LUGARES  ; onde comecam os lugares de cada chave nas tabelas abaixo
+; item que cada chave da ao jogador ao ser pega. 0 = ainda nao da pra pegar.
+; A CHAVE AZUL fica em 0 por enquanto: quando for a hora, troque o 0 por ITEM_KEY_BLUE.
+ck_tab_item:  .byte ITEM_KEY_GREEN, 0
 
 ; ---- LUGARES POSSIVEIS: 3 para a chave verde, depois 3 para a azul ----
 ; (X, Y) e o canto de cima/esquerda da chave NO CHAO, em pixels. Sao os circulos vermelhos do mapa.
