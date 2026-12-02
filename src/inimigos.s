@@ -3,7 +3,7 @@
 ;
 ;  O QUE FAZ
 ;    - ZUMBI (16x24): faz a EMBOSCADA do GIF susto-1:
-;        1. ESPERA: fica parado no lugar dele, virado pro personagem, com a perna quebrada
+;        1. ESPERA: fica parado no lugar dele, virado pro personagem, em pe
 ;           e um tique de cabeca de vez em quando.
 ;        2. OLHA:   quando a nevoa descobre o tile dos pes dele (o personagem chegou perto),
 ;           ele congela por ZB_OLHA_QUADROS quadros.
@@ -391,7 +391,7 @@ in_tmp:     .res 1
     bne @andando
 
     ; parado (ESPERA, ou CORRE sem conseguir andar): de frente/costas fica no quadro A;
-    ; de lado, perna quebrada com o tique
+    ; de lado, em pe com o tique
     cpx #DIR_RIGHT
     bcs @parado_lado        ; DIR_RIGHT ou DIR_LEFT
     lda zb_tab_base, x
@@ -535,7 +535,7 @@ zb_tab_tile:
     .byte $2C, $2D, $75, $3D, $73, $74      ; 3: cima B
     .byte $76, $77, $78, $79, $7A, $7B      ; 4: correndo de lado A
     .byte $7C, $7D, $7E, $7F, $34, $35      ; 5: correndo de lado B
-    .byte $2E, $2F, $3E, $3F, $07, $08      ; 6: parado de lado (perna quebrada)
+    .byte $2E, $2F, $3E, $3F, $07, $08      ; 6: parado de lado (em pe)
     .byte $09, $0A, $3E, $3F, $07, $08      ; 7: tique (a cabeca da um tranco pra tras)
 ZB_Q_PARADO = 6*6
 ZB_Q_TIQUE  = 7*6
