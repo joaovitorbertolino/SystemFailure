@@ -15,7 +15,7 @@
 ;    - MASCARADO (16x16): fica parado no lugar dele (so no Spawn), respirando (2 quadros).
 ;      Fica ESCONDIDO NA NEVOA: so aparece quando o personagem revela o tile do meio dele
 ;      (e depois continua visivel, porque a nevoa nao volta).
-;    - Por enquanto NENHUM dos dois machuca o personagem.
+;    - Dano, golpes e pontos ficam no combate.s (ms_morto / zb_morto dizem quem morreu).
 ;    - O ZUMBI aparece em TODAS as salas. Quando o personagem troca de sala, o zumbi some
 ;      (se estava aparecendo) e volta ZB_TEMPO_SUMIDO depois, num lugar sorteado da sala nova.
 ;
@@ -215,6 +215,8 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; zumbi_pensa: um quadro do zumbi (SUMIDO -> OLHA -> CORRE -> SUMIDO). Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_pensa
+    lda zb_morto
+    bne @fim
     lda zb_estado
     cmp #ZB_OLHA
     beq @olha
@@ -1139,11 +1141,14 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; trocando de quadro a cada 32 quadros. Altera A, X.
 ; =============================================================================
 .proc mascarado_draw
+    lda ms_morto
+    bne @esconde
     ; --- escondido na nevoa ate o personagem revelar o tile do meio dele ---
     ldx #((MS_X + 8) / 8)
     lda #((MS_Y + 8) / 8)
     jsr in_revelado         ; C = 1 se ja foi revelado
     bcs @aparece
+@esconde:
     ldx #IN_OAM_MASC
     lda #$FF                ; Y = $FF: fora da tela
     sta OAM+0, x

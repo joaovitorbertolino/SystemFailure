@@ -127,6 +127,7 @@ state_game:
     jsr machado_update     ; atualiza o machado 
     jsr chaves_update
     jsr inimigos_update     ; zumbi persegue, mascarado fica parado
+    jsr combate_update      ; dano, golpes nos inimigos e pontos (combate.s)
     jmp main_loop
 
 ; =============================================================================
@@ -147,6 +148,7 @@ state_game:
     jsr hud_init            ; vida cheia, sem itens, 0 pontos
     jsr chaves_init
     jsr inimigos_init       ; zumbi volta pro comeco
+    jsr combate_init        ; inimigos vivos, personagem sem piscar (combate.s)
 
     lda #1
     sta game_state
@@ -169,6 +171,7 @@ state_game:
 .include "portas.s"
 .include "inimigos.s"
 .include "hud.s"
+.include "combate.s"
 
 .segment "CODE"
 

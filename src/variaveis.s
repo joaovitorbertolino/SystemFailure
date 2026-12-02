@@ -65,3 +65,21 @@ score_carry:  .res 1    ; vai um da soma dos pontos
 score:        .res HUD_DIGITS   ; pontos, 1 digito (0 a 9) por byte, o mais alto primeiro
 score_add:    .res HUD_DIGITS   ; pontos sendo somados (mesmo formato)
 hud_buf:      .res HUD_LEN      ; tiles das colunas 11 a 31 da linha 0
+
+
+; -----------------------------------------------------------------------------
+; COMBATE (combate.s)
+; -----------------------------------------------------------------------------
+.segment "ZEROPAGE"
+ms_morto:      .res 1   ; 1 = o mascarado (inimigo parado) morreu
+zb_morto:      .res 1   ; 1 = o zumbi levou ZB_VIDA machadadas e morreu de vez
+zb_golpes:     .res 1   ; machadadas que o zumbi ja levou
+cb_invencivel: .res 1   ; > 0: o personagem pisca e nao leva dano (conta pra baixo)
+cb_acertou:    .res 1   ; 1 = o golpe atual ja acertou alguem
+cb_ax:         .res 1   ; caixa de quem bate: personagem ou quadrado do golpe
+cb_ay:         .res 1
+cb_ex:         .res 1   ; caixa do inimigo
+cb_ey:         .res 1
+cb_dist:       .res 1   ; |dx| e |dy| menores que isso = perto
+cb_tmp:        .res 1
+cb_cont:       .res 1   ; conta as 4 somas de 250 (1000 pontos do zumbi)
