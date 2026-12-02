@@ -21,7 +21,7 @@
 ;     start_game:  jsr inimigos_init     (depois de jsr chaves_init)
 ;     state_game:  jsr inimigos_update   (depois de jsr chaves_update)
 ;
-;  Desenho: TitleSprites.chr. Zumbi: $07-$0A, $2A-$2F, $34-$35, $3A-$3F, $70-$7F.
+;  Desenho: TitleSprites.chr. Zumbi: $07-$0A, $2A-$2F, $3A-$3F, $70-$77.
 ;  Mascarado: $26-$29, $36-$39.
 ;  Cores: paleta de sprite 2 do ppu.s ("inimigo que persegue") nos dois.
 ;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | ZUMBI $50-$67 | MASCARADO $68-$77
@@ -44,7 +44,7 @@ ZB_START_Y   = 72           ; os pes dele ficam 8 pixels abaixo: (128, 80), no c
 ZB_PES       = 8            ; distancia do topo do desenho ate o topo dos pes (16x16 de baixo)
 ZB_OLHA_QUADROS = 15        ; quanto tempo ele congela quando e descoberto (15 = 1/4 de segundo)
 ZB_PASSO     = 8            ; quadros de cada passo da corrida (o ciclo A-B dura 2 * ZB_PASSO)
-ZB_VEL       = 4            ; velocidade da corrida em QUARTOS de pixel por quadro:
+ZB_VEL       = 3            ; velocidade da corrida em QUARTOS de pixel por quadro:
                             ;   3 = 0,75 (mais lento que o personagem)   4 = 1 (igual ao personagem)
                             ;   5 = 1,25    6 = 1,5 (o do GIF, rapido demais)
                             ; (o personagem anda 1 pixel por quadro)
@@ -130,14 +130,14 @@ in_tmp:     .res 1
 ; zumbi_pensa: um quadro da emboscada (ESPERA -> OLHA -> CORRE). Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_pensa
-    lda #$00
-    sta zb_moveu
     lda zb_estado
     cmp #ZB_OLHA
     beq @olha
     bcs @corre
 
     ; ---------- ESPERA: virado pro personagem, ate a nevoa descobrir os pes dele ----------
+    lda #$00
+    sta zb_moveu
     jsr zb_vira_lado
     jsr zb_descoberto       ; C = 1 se o tile dos pes ja foi descoberto
     bcc @fim
@@ -174,6 +174,12 @@ in_tmp:     .res 1
     clc
     adc #ZB_VEL
     sta zb_acc
+    cmp #$04
+    bcc @virar              ; ainda nao juntou 1 pixel: nao anda neste quadro, mas
+                            ; zb_moveu fica como estava (senao, com ZB_VEL < 4, ele
+                            ; piscaria a pose parada no meio da corrida)
+    lda #$00
+    sta zb_moveu            ; vai tentar andar: zumbi_passo poe 1 se conseguir
 @passos:
     lda zb_acc              ; ...e anda 1 pixel a cada 4 juntados
     cmp #$04
@@ -533,8 +539,8 @@ zb_tab_tile:
     .byte $2A, $2B, $72, $3B, $73, $74      ; 1: baixo B
     .byte $2C, $2D, $3C, $3D, $70, $71      ; 2: cima A
     .byte $2C, $2D, $75, $3D, $73, $74      ; 3: cima B
-    .byte $76, $77, $78, $79, $7A, $7B      ; 4: correndo de lado A
-    .byte $7C, $7D, $7E, $7F, $34, $35      ; 5: correndo de lado B
+    .byte $2E, $2F, $3E, $3F, $76, $77      ; 4: andando de lado A (passo)
+    .byte $2E, $2F, $3E, $3F, $07, $08      ; 5: andando de lado B (em pe)
     .byte $2E, $2F, $3E, $3F, $07, $08      ; 6: parado de lado (em pe)
     .byte $09, $0A, $3E, $3F, $07, $08      ; 7: tique (a cabeca da um tranco pra tras)
 ZB_Q_PARADO = 6*6
