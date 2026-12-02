@@ -48,6 +48,13 @@ porta_x:    .res 1          ; guarda o X de quem chamou porta_tile
     ldx porta_x             ; nao e tile de porta: devolve o X do chamador. A, Y intactos
     rts                     ; volta com A = tile original (A nao mudou durante a procura)
 @achou:
+    lda porta_tab_sem, x    ; A <- sala em que esta linha NAO troca o desenho ($FF = troca em todas). X, Y intactos
+    cmp room                ; e a sala em que o jogador esta? Z = 1 se sim. X, Y intactos
+    bne @troca              ; nao? segue a regra normal. A, X, Y intactos
+    lda porta_tab_tile, x   ; A <- o tile como esta no mapa (sem trocar). X, Y intactos
+    ldx porta_x             ; X <- X do chamador. A, Y intactos
+    rts                     ; volta com A = tile original do mapa
+@troca:
     lda items               ; A <- itens do jogador. X, Y intactos
     and porta_tab_item, x   ; A <- bit do item que abre esta porta, se o jogador o tem. Z = 1 se nao. X, Y intactos
     beq @fechada            ; nao tem a chave? usa o tile de porta fechada. A, X, Y intactos
@@ -120,6 +127,16 @@ porta_tab_aberta:
 porta_tab_item:
     .repeat PORTA_QTD
     .byte ITEM_KEY_GREEN
+    .endrepeat
+; coluna 5: sala em que o desenho NAO troca (fica sempre como esta no mapa). $FF = troca em todas as salas.
+; O painel de BAIXO da Sala de Maquinas (mesmos tiles $AC..$BF do painel de cima da Enfermaria) fica sempre
+; como no mapa: fechado, com as 3 luzes.
+porta_tab_sem:
+    .repeat 16
+    .byte $FF               ; portas verticais (Maquinas esq. e Spawn dir.): trocam em todas as salas
+    .endrepeat
+    .repeat 8
+    .byte ROOM_MAQUINAS     ; painel horizontal: na Sala de Maquinas nao troca
     .endrepeat
 
 ; ---- A TRANCA: itens que o jogador precisa ter para ENTRAR em cada sala -----------------------------

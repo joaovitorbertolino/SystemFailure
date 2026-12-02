@@ -93,6 +93,14 @@ ax_vdy:     .res 1          ; deslocamento Y do quadro em relacao ao personagem 
     ldx #AX_OAM_CHAO        ; X <- onde ficam os sprites do chao na OAM. A, Y intactos
     jmp ax_hide             ; outra sala: esconde o machado do chao e volta (o rts do ax_hide). Altera A
 @no_chao:
+    ; --- escondido na nevoa: so aparece quando o personagem revela o tile do meio dele ---
+    ldx #((AX_ITEM_X + 8) / 8) ; X <- coluna do tile do meio do machado. A, Y intactos
+    lda #((AX_ITEM_Y + 8) / 8) ; A <- linha do tile do meio. X, Y intactos
+    jsr in_revelado         ; C = 1 se o tile ja foi revelado (ou se a sala nao tem nevoa). Altera A, X, Y
+    bcs @revelado           ; revelado? desenha. A, X, Y intactos
+    ldx #AX_OAM_CHAO        ; X <- onde ficam os sprites do chao na OAM. A, Y intactos
+    jmp ax_hide             ; escondido: esconde o machado do chao e volta (o rts do ax_hide). Altera A
+@revelado:
     ldx #AX_QUADRO_CHAO     ; X <- quadro do machado no chao (15). A, Y intactos
     lda ax_tab_tile,x       ; A <- tile de cima/esquerda desse quadro. X, Y intactos
     sta ax_tile             ; [ax_tile] <- A. A, X, Y intactos

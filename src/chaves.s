@@ -6,6 +6,8 @@
 ;      so aparece na sala dela (nas outras ela fica escondida).
 ;    - Cada chave tem 3 LUGARES POSSIVEIS (os circulos vermelhos do mapa). A cada partida,
 ;      quando o jogador aperta START, cada chave sorteia 1 dos seus 3 lugares e fica nele.
+;    - A chave fica ESCONDIDA pela nevoa: so aparece quando o personagem chega perto o bastante
+;      para revelar o tile do meio dela (a mesma regra do inimigo mascarado, in_revelado).
 ;    - A chave flutua: sobe e desce de 1 em 1 pixel, em degraus (estilo jogo antigo).
 ;          passo:      0  1  2  3  4  5  6  7        (cada passo dura 8 quadros)
 ;          sobe (px):  0  1  2  3  3  2  1  0        (ciclo de 64 quadros; a azul comeca 4 passos adiante)
@@ -165,7 +167,7 @@ ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_i
     lda ck_tab_y, y         ; A <- Y desse lugar (a chave no chao). X, Y intactos
     sta ck_y                ; [ck_y] <- A. A, X, Y intactos
 
-    ; --- esta chave pode ser pega? (ck_tab_item = 0 significa "ainda nao"; a chave azul fica assim por enquanto) ---
+    ; --- esta chave pode ser pega? (ck_tab_item = 0 significa "ainda nao da pra pegar") ---
     lda ck_tab_item, x      ; A <- bit do item desta chave (ITEM_KEY_GREEN...), ou 0. X, Y intactos
     beq @desenha            ; 0? so desenha, nao da pra pegar. A, X, Y intactos
     and items               ; A <- esse bit, se o jogador ja o tem. Z = 1 se nao tem. X, Y intactos
@@ -203,6 +205,32 @@ ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_i
     rts                     ; volta. A = $FF
 
 @desenha:
+    ; --- escondida na nevoa: so aparece quando o personagem revela o tile do meio dela ---
+    lda ck_x                ; A <- X da chave. X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc #8                  ; A <- X do meio da chave. X, Y intactos
+    lsr a                   ; A <- A / 2. X, Y intactos
+    lsr a                   ; A <- A / 4. X, Y intactos
+    lsr a                   ; A <- A / 8: coluna do tile do meio. X, Y intactos
+    stx ck_n                ; guarda o numero da chave (in_revelado altera X e Y). A, X, Y intactos
+    tax                     ; X <- coluna do tile. A, Y intactos
+    lda ck_y                ; A <- Y da chave no chao. X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc #8                  ; A <- Y do meio da chave. X, Y intactos
+    lsr a                   ; A <- A / 2. X, Y intactos
+    lsr a                   ; A <- A / 4. X, Y intactos
+    lsr a                   ; A <- A / 8: linha do tile do meio. X, Y intactos
+    jsr in_revelado         ; C = 1 se o tile ja foi revelado (ou se a sala nao tem nevoa). Altera A, X, Y
+    ldx ck_n                ; X <- numero da chave de volta. A, Y intactos
+    bcs @mostra             ; revelado? desenha. A, X, Y intactos
+    jsr ck_oam_idx          ; Y <- posicao desta chave na OAM. Altera A, Y. X intacto
+    lda #$FF                ; A <- $FF: Y fora da tela. X, Y intactos
+    sta OAM+0, y            ; [OAM+0] <- A: esconde cima/esquerda. A, X, Y intactos
+    sta OAM+4, y            ; [OAM+4] <- A: esconde cima/direita. A, X, Y intactos
+    sta OAM+8, y            ; [OAM+8] <- A: esconde baixo/esquerda. A, X, Y intactos
+    sta OAM+12, y           ; [OAM+12] <- A: esconde baixo/direita. A, X, Y intactos
+    rts                     ; volta. A = $FF
+@mostra:
 
     ; --- quanto a chave subiu neste quadro (0 a 3 pixels) ---
     lda anim_timer          ; A <- relogio das animacoes. X, Y intactos
@@ -272,9 +300,8 @@ ck_tab_tile:  .byte $30, $32        ; tile de cima/esquerda (verde $30-$41, azul
 ck_tab_attr:  .byte $01, $00        ; paleta de sprite: 1 = verde, 0 = azul (as que o ppu.s ja tem)
 ck_tab_fase:  .byte   0,   4        ; em que passo do ciclo a chave comeca (a azul esta no meio)
 ck_tab_ini:   .byte   0, CK_LUGARES  ; onde comecam os lugares de cada chave nas tabelas abaixo
-; item que cada chave da ao jogador ao ser pega. 0 = ainda nao da pra pegar.
-; A CHAVE AZUL fica em 0 por enquanto: quando for a hora, troque o 0 por ITEM_KEY_BLUE.
-ck_tab_item:  .byte ITEM_KEY_GREEN, 0
+; item que cada chave da ao jogador ao ser pega (0 = essa chave ainda nao da pra pegar).
+ck_tab_item:  .byte ITEM_KEY_GREEN, ITEM_KEY_BLUE
 
 ; ---- LUGARES POSSIVEIS: 3 para a chave verde, depois 3 para a azul ----
 ; (X, Y) e o canto de cima/esquerda da chave NO CHAO, em pixels. Sao os circulos vermelhos do mapa.

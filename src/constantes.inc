@@ -98,7 +98,8 @@ HUD_COL_SCORE   = 26    ; 6 digitos: colunas 26 a 31
 HUD_TILE_0      = $2A   ; digito 0 (1 = $2B, ..., 9 = $33)
 HUD_HEART_FULL  = $35
 HUD_HEART_EMPTY = $36
-HUD_TILE_KEY    = $37
+HUD_TILE_KEY    = $37                ; icone da chave azul (cor = indice 2 da paleta 3 = azul)
+HUD_TILE_KEY_G  = $3A                ; icone da chave VERDE: o mesmo desenho, no indice 1 (verde na paleta 2 de cada sala)
 HUD_TILE_AXE    = $38
 
 ; itens (bits da variavel items)

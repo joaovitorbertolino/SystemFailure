@@ -165,7 +165,7 @@
     lda items
     and #ITEM_KEY_GREEN
     beq :+
-    lda #HUD_TILE_KEY
+    lda #HUD_TILE_KEY_G
     sta hud_buf + (HUD_COL_KEY_GREEN - HUD_COL)
 :
     lda items
