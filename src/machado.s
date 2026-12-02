@@ -117,7 +117,16 @@ ax_vdy:     .res 1          ; deslocamento Y do quadro em relacao ao personagem 
 
 @sem_golpe:
     lda moving              ; A <- 1 se o personagem andou neste quadro, 0 se esta parado. X, Y intactos
-    beq @tem_quadro         ; parado? A ja vale 0: quadro 0 (machado na mao, parado). A, X, Y intactos
+    bne @andando            ; andou? usa o relogio do passo. A, X, Y intactos
+
+    ; --- PARADO: respira igual ao idle do personagem (quadro 0 ou 1) ---
+    lda anim_timer          ; A <- relogio das animacoes. X, Y intactos
+    and #%00100000          ; A <- so o bit 5: muda a cada 32 quadros, igual a respiracao do idle. X, Y intactos
+    beq @tem_quadro         ; bit 5 zerado? A = 0: quadro 0 (machado na mao, parado A). A, X, Y intactos
+    lda #$01                ; A <- 1: quadro 1 (machado na mao, parado B). X, Y intactos
+    jmp @tem_quadro         ; A, X, Y intactos
+
+@andando:
     lda anim_timer          ; A <- relogio das animacoes. X, Y intactos
     and #%00001000          ; A <- so o bit 3: muda a cada 8 quadros, igual ao passo do personagem. X, Y intactos
     lsr a                   ; A <- A / 2. X, Y intactos
