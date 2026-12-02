@@ -8,8 +8,8 @@
 ;        2. OLHA:   quando a nevoa descobre o tile dos pes dele (o personagem chegou perto),
 ;           ele congela por ZB_OLHA_QUADROS quadros.
 ;        3. CORRE:  dispara atras do personagem a ZB_VEL/4 pixel por quadro (o personagem anda 1),
-;           trocando o passo a cada ZB_PASSO quadros. Respeita as paredes e vai em linha reta
-;           (pode ficar preso atras de uma parede). Fica correndo pra sempre.
+;           trocando o passo a cada ZB_PASSO quadros. ACHA O CAMINHO contornando as paredes
+;           (veja "CAMINHO" abaixo). Fica correndo pra sempre.
 ;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar): a nevoa so decide quando
 ;      ele dispara. Em sala sem nevoa ele dispara logo.
 ;    - MASCARADO (16x16): fica parado no lugar dele, respirando (2 quadros).
@@ -29,6 +29,19 @@
 ;  Colisao do zumbi: os pes dele (os 16x16 de baixo do desenho de 16x24) usam a mesma hitbox
 ;  do personagem (box_solid de colisao.s). A cabeca pode "entrar" na parede de cima, igual
 ;  a do personagem.
+;
+;  CAMINHO (busca em largura, "BFS")
+;    - A sala vira uma grade de 16x15 CELULAS de 16x16 pixels (as paredes das salas sao
+;      blocos de 16x16 alinhados). Celula = (linha * 16) + coluna, de 0 a 239.
+;    - Um MAPA DE DISTANCIAS guarda, pra cada celula, quantas celulas faltam ate o
+;      personagem (0 = a celula dele, $FE = parede, $FF = nao da pra chegar).
+;    - Quando o personagem muda de celula, o mapa e refeito a partir da celula dele. Isso e
+;      dividido em varios quadros (BFS_POR_QUADRO celulas por quadro) pra nao deixar o jogo
+;      lento. Enquanto o mapa novo esta sendo feito, o zumbi usa o anterior (2 mapas).
+;    - O zumbi anda de celula em celula: quando chega no canto de uma celula, escolhe a
+;      vizinha com a distancia menor (de preferencia continuando reto). Na mesma celula do
+;      personagem, ou se nao tem mapa ainda, vai direto nele (em linha reta).
+;    - Usa 544 bytes de RAM (2 mapas de 240 + fila de 64).
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
@@ -54,6 +67,12 @@ ZB_ESPERA    = 0
 ZB_OLHA      = 1
 ZB_CORRE     = 2
 
+; caminho (BFS)
+BFS_POR_QUADRO = 24         ; celulas processadas por quadro (cada uma custa ~150 ciclos)
+BFS_FILA     = 64           ; tamanho da fila (potencia de 2; as salas usam no maximo ~26)
+BFS_PAREDE   = $FE          ; valor de celula que e parede no mapa de distancias
+BFS_LONGE    = $FF          ; celula livre que (ainda) nao foi alcancada
+
 MS_X         = 112          ; onde o mascarado fica parado (canto de cima/esquerda), na sala do meio
 MS_Y         = 112
 MS_TILE_A    = $26          ; quadro A do mascarado (2x2: T, T+1, T+$10, T+$11)
@@ -71,9 +90,31 @@ zb_idx:     .res 1          ; inicio do quadro atual na tabela zb_tab_tile (quad
 zb_estado:  .res 1          ; ZB_ESPERA / ZB_OLHA / ZB_CORRE
 zb_cont:    .res 1          ; OLHA: quadros congelado | CORRE: posicao no ciclo do passo
 zb_acc:     .res 1          ; CORRE: quartos de pixel acumulados (anda 1 pixel a cada 4)
+zb_tx:      .res 1          ; CORRE: celula pra onde ele esta indo (pixel do canto, X dos pes)
+zb_ty:      .res 1          ;        (Y dos pes = zb_y + ZB_PES)
+zb_alvo_ok: .res 1          ; 1 = zb_tx/zb_ty valem
+zb_caminho: .res 1          ; 1 = o ultimo pixel foi andando pelo caminho (zb_dir ja certo)
+zb_cel:     .res 1          ; celula do zumbi (temporaria)
+zb_mapa_sala: .res 1        ; sala cujas paredes estao nos mapas ($FF = nenhuma)
+bfs_pw:     .res 2          ; mapa sendo calculado
+bfs_pr:     .res 2          ; mapa pronto (o que o zumbi usa)
+bfs_alvo:   .res 1          ; celula do personagem do mapa sendo calculado ($FF = nenhuma)
+bfs_ativo:  .res 1          ; 1 = calculando
+bfs_ini:    .res 1          ; fila: proximo a sair
+bfs_fim:    .res 1          ; fila: onde entra o proximo
+bfs_c:      .res 1          ; celula sendo processada
+bfs_d:      .res 1          ; distancia dos vizinhos dela
+bfs_n:      .res 1          ; quantas celulas ainda neste quadro
+bfs_tmp:    .res 1
+in_p:       .res 2          ; ponteiro temporario (le a nametable)
 in_attr:    .res 1          ; atributo dos sprites (paleta + espelhamento)
 in_xor:     .res 1          ; 1 = espelhado: troca a coluna da esquerda pela da direita
 in_tmp:     .res 1
+
+.segment "BSS"
+zb_mapa0:   .res 240        ; os 2 mapas de distancias (um pronto, outro sendo calculado)
+zb_mapa1:   .res 240
+zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 
 .segment "CODE"
 
@@ -92,6 +133,12 @@ in_tmp:     .res 1
     sta zb_moveu
     sta zb_cont
     sta zb_acc
+    sta zb_alvo_ok
+    sta zb_caminho
+    sta bfs_ativo
+    lda #$FF
+    sta zb_mapa_sala        ; paredes ainda nao lidas (le na 1a vez que entrar na sala)
+    sta bfs_alvo
     lda #ZB_ESPERA
     sta zb_estado
     rts
@@ -121,6 +168,7 @@ in_tmp:     .res 1
     rts
 
 @nesta_sala:
+    jsr bfs_update          ; vai calculando o mapa de distancias
     jsr zumbi_pensa
     jsr zumbi_draw
     jmp mascarado_draw      ; tail call
@@ -159,6 +207,7 @@ in_tmp:     .res 1
     lda #$00
     sta zb_cont
     sta zb_acc
+    sta zb_alvo_ok
     rts
 
     ; ---------- CORRE: ZB_VEL quartos de pixel por quadro ----------
@@ -186,10 +235,10 @@ in_tmp:     .res 1
     bcc @virar
     sbc #$04                ; (o Carry ja esta em 1, vindo do cmp)
     sta zb_acc
-    jsr zumbi_passo
+    jsr zb_um_pixel         ; 1 pixel pelo caminho
     jmp @passos
 @virar:
-    jmp zb_vira             ; vira pro lado em que o personagem esta mais longe (tail call)
+    jmp zb_vira             ; acerta a pose (tail call)
 .endproc
 
 ; -----------------------------------------------------------------------------
@@ -210,13 +259,16 @@ in_tmp:     .res 1
 .endproc
 
 ; -----------------------------------------------------------------------------
-;  zb_vira: so muda de direcao se o zumbi andou. Fica de LADO se a distancia em X for
-;  maior ou igual a distancia em Y; senao fica de frente/costas. Assim ele nao fica
+;  zb_vira: so muda de direcao se o zumbi andou. Andando pelo caminho, zb_um_pixel ja
+;  virou ele pra onde andou. Indo direto no personagem: fica de LADO se a distancia em X
+;  for maior ou igual a distancia em Y; senao fica de frente/costas. Assim ele nao fica
 ;  trocando de pose a cada pixel quando anda na diagonal.  Altera A.
 ; -----------------------------------------------------------------------------
 .proc zb_vira
     lda zb_moveu
     beq @fim                ; parado: mantem a pose
+    lda zb_caminho
+    bne @fim                ; andou pelo caminho: zb_dir ja e a direcao do passo
     lda zb_x                ; in_tmp <- |zb_x - player_x|
     sec
     sbc player_x
@@ -295,7 +347,478 @@ in_tmp:     .res 1
 .endproc
 
 ; =============================================================================
-; zumbi_passo: anda 1 pixel na direcao do personagem (em X e depois em Y), se nao
+; CAMINHO: o zumbi anda de celula em celula pelo mapa de distancias
+; =============================================================================
+
+; -----------------------------------------------------------------------------
+;  cel_zumbi / cel_player: A <- celula (linha*16 + coluna) do ponto do meio dos pes.
+;  Esse ponto sempre esta dentro da hitbox, entao a celula dele nunca e parede.
+;  Altera A.
+; -----------------------------------------------------------------------------
+.proc cel_zumbi
+    lda zb_y
+    clc
+    adc #(ZB_PES + 8)
+    and #$F0                ; A <- linha * 16
+    sta in_tmp
+    lda zb_x
+    clc
+    adc #8
+    lsr a
+    lsr a
+    lsr a
+    lsr a                   ; A <- coluna
+    ora in_tmp
+    rts
+.endproc
+
+.proc cel_player
+    lda player_y
+    clc
+    adc #8
+    and #$F0
+    sta in_tmp
+    lda player_x
+    clc
+    adc #8
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    ora in_tmp
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_um_pixel: anda 1 pixel atras do personagem.
+;    - na mesma celula dele: vai direto (zumbi_passo)
+;    - senao: anda ate o canto da celula alvo (zb_tx, zb_ty); quando chega, escolhe a
+;      proxima celula pelo mapa. Sem mapa (ou mapa velho), vai direto.
+;  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc zb_um_pixel
+    lda #$00
+    sta zb_caminho
+    jsr cel_zumbi
+    sta zb_cel
+    jsr cel_player
+    cmp zb_cel
+    beq @direto             ; mesma celula do personagem: vai direto
+
+    lda zb_alvo_ok
+    bne @tem_alvo
+    lda zb_cel              ; sem alvo: primeiro se alinha no canto da celula em que esta
+    asl a
+    asl a
+    asl a
+    asl a                   ; A <- coluna * 16
+    sta zb_tx
+    lda zb_cel
+    and #$F0                ; A <- linha * 16
+    sta zb_ty
+    lda #$01
+    sta zb_alvo_ok
+
+@tem_alvo:
+    lda zb_x                ; ja chegou no canto da celula alvo?
+    cmp zb_tx
+    bne @anda
+    lda zb_y
+    clc
+    adc #ZB_PES
+    cmp zb_ty
+    bne @anda
+    jsr zb_escolhe          ; chegou: escolhe a proxima. C = 0 se nao tem caminho
+    bcc @direto
+@anda:
+    jsr zb_anda_alvo        ; C = 1 se bateu na parede
+    bcs @direto
+    rts
+
+@direto:
+    lda #$00
+    sta zb_alvo_ok
+    jmp zumbi_passo         ; tail call
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_escolhe: o zumbi esta no canto da celula zb_cel. Escolhe a vizinha que esta 1
+;  mais perto do personagem, de preferencia continuando na direcao zb_dir (assim ele
+;  faz curvas em L, e nao uma escadinha). Poe zb_tx/zb_ty nela.
+;  Saida: C = 1 se achou, C = 0 se nao tem caminho (mapa ainda nao pronto, personagem
+;  inalcancavel, ou mapa velho).  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc zb_escolhe
+    ldy zb_cel
+    lda (bfs_pr), y         ; A <- distancia da celula do zumbi
+    beq @nao                ; 0: mapa velho (o personagem ja saiu daquela celula)
+    cmp #BFS_PAREDE
+    bcs @nao                ; $FE / $FF: sem caminho
+    sec
+    sbc #$01
+    sta bfs_tmp             ; bfs_tmp <- a distancia que a proxima celula tem que ter
+
+    ldx zb_dir              ; 1o: continuar reto
+    jsr zb_testa_dir
+    bcs @sim
+    ldx #$00                ; depois as outras 3 direcoes
+@loop:
+    cpx zb_dir
+    beq @prox
+    jsr zb_testa_dir
+    bcs @sim
+@prox:
+    inx
+    cpx #$04
+    bne @loop
+@nao:
+    clc
+    rts
+@sim:
+    sec
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_testa_dir: a vizinha de zb_cel na direcao X (DIR_*) tem distancia bfs_tmp?
+;  Se tem, poe zb_tx/zb_ty no canto dela.  Saida: C = 1 se sim.  Altera A, Y. X intacto.
+; -----------------------------------------------------------------------------
+.proc zb_testa_dir
+    lda zb_cel
+    cpx #DIR_UP
+    beq @cima
+    cpx #DIR_RIGHT
+    beq @direita
+    cpx #DIR_LEFT
+    beq @esquerda
+    cmp #224                ; --- baixo: nao pode estar na ultima linha ---
+    bcs @nao
+    adc #16                 ; (C = 0)
+    jmp @testa
+@cima:
+    cmp #16                 ; --- cima: nao pode estar na primeira linha ---
+    bcc @nao
+    sbc #16                 ; (C = 1)
+    jmp @testa
+@direita:
+    and #$0F                ; --- direita: nao pode estar na ultima coluna ---
+    cmp #$0F
+    beq @nao
+    lda zb_cel
+    clc
+    adc #$01
+    jmp @testa
+@esquerda:
+    and #$0F                ; --- esquerda: nao pode estar na primeira coluna ---
+    beq @nao
+    lda zb_cel
+    sec
+    sbc #$01
+@testa:
+    tay
+    lda (bfs_pr), y
+    cmp bfs_tmp
+    bne @nao
+    tya                     ; alvo = canto da vizinha
+    and #$F0
+    sta zb_ty
+    tya
+    asl a
+    asl a
+    asl a
+    asl a
+    sta zb_tx
+    sec
+    rts
+@nao:
+    clc
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  zb_anda_alvo: anda 1 pixel na direcao de (zb_tx, zb_ty): tenta X e, se nao der
+;  (ou X ja esta certo), tenta Y. Vira o zumbi pra onde andou.
+;  Saida: C = 1 se nao conseguiu andar (bateu).  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc zb_anda_alvo
+    lda zb_x
+    cmp zb_tx
+    beq @y
+    bcs @esquerda
+
+    ldx zb_x                ; --- direita ---
+    inx
+    stx test_x
+    lda zb_y
+    jsr zb_bate
+    bcs @y
+    inc zb_x
+    lda #DIR_RIGHT
+    jmp @andou
+
+@esquerda:
+    ldx zb_x
+    dex
+    stx test_x
+    lda zb_y
+    jsr zb_bate
+    bcs @y
+    dec zb_x
+    lda #DIR_LEFT
+    jmp @andou
+
+@y:
+    lda zb_y
+    clc
+    adc #ZB_PES
+    cmp zb_ty
+    beq @bateu              ; Y ja certo (e X nao deu): nao tem pra onde ir
+    bcs @cima
+
+    lda zb_x                ; --- baixo ---
+    sta test_x
+    ldx zb_y
+    inx
+    txa
+    jsr zb_bate
+    bcs @bateu
+    inc zb_y
+    lda #DIR_DOWN
+    jmp @andou
+
+@cima:
+    lda zb_x
+    sta test_x
+    ldx zb_y
+    dex
+    txa
+    jsr zb_bate
+    bcs @bateu
+    dec zb_y
+    lda #DIR_UP
+
+@andou:
+    sta zb_dir
+    lda #$01
+    sta zb_moveu
+    sta zb_caminho
+    clc
+    rts
+@bateu:
+    sec
+    rts
+.endproc
+
+; =============================================================================
+; bfs_update: chamado todo quadro na sala dos inimigos. Le as paredes (1a vez na
+; sala), recomeca o mapa quando o personagem muda de celula e processa ate
+; BFS_POR_QUADRO celulas. Quando termina, o mapa novo vira o "pronto".
+; Altera A, X, Y.
+; =============================================================================
+.proc bfs_update
+    lda zb_mapa_sala
+    cmp room
+    beq @tem_paredes
+    jsr bfs_paredes
+    lda room
+    sta zb_mapa_sala
+@tem_paredes:
+    jsr cel_player
+    cmp bfs_alvo
+    beq @continua
+    jsr bfs_comeca          ; personagem mudou de celula: recomeca a partir dela
+@continua:
+    lda bfs_ativo
+    beq @fim
+    lda #BFS_POR_QUADRO
+    sta bfs_n
+@loop:
+    lda bfs_ini
+    cmp bfs_fim
+    beq @pronto             ; fila vazia: acabou
+    jsr bfs_passo
+    dec bfs_n
+    bne @loop
+@fim:
+    rts
+
+@pronto:                    ; troca os mapas: o calculado vira o pronto
+    ldx bfs_pr
+    lda bfs_pw
+    sta bfs_pr
+    stx bfs_pw
+    ldx bfs_pr+1
+    lda bfs_pw+1
+    sta bfs_pr+1
+    stx bfs_pw+1
+    lda #$00
+    sta bfs_ativo
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  bfs_paredes: le as paredes da sala (map_ptr) nos 2 mapas. 1 tile por celula (o de
+;  cima/esquerda do bloco 2x2): tile >= SOLID_TILE e parede. A 1a linha de celulas
+;  (linhas 0-1 da tela, o HUD) conta como parede.  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc bfs_paredes
+    lda #<zb_mapa0
+    sta bfs_pr
+    lda #>zb_mapa0
+    sta bfs_pr+1
+    lda #<zb_mapa1
+    sta bfs_pw
+    lda #>zb_mapa1
+    sta bfs_pw+1
+    lda map_ptr
+    sta in_p
+    lda map_ptr+1
+    sta in_p+1
+
+    ldx #$00                ; X = celula
+@linha:
+    ldy #$00                ; Y = tile na linha (coluna * 2)
+@coluna:
+    lda (in_p), y
+    cmp #SOLID_TILE         ; C = 1 se parede
+    lda #BFS_LONGE
+    bcc :+
+    lda #BFS_PAREDE
+:
+    cpx #16
+    bcs :+
+    lda #BFS_PAREDE         ; linha do HUD
+:
+    sta zb_mapa0, x
+    sta zb_mapa1, x
+    inx
+    iny
+    iny
+    cpy #32
+    bne @coluna
+    lda in_p                ; desce 2 linhas de tiles (64 bytes)
+    clc
+    adc #64
+    sta in_p
+    bcc :+
+    inc in_p+1
+:
+    cpx #240
+    bne @linha
+
+    lda #$FF
+    sta bfs_alvo            ; forca recomecar o mapa
+    lda #$00
+    sta bfs_ativo
+    sta zb_alvo_ok
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  bfs_comeca: recomeca o mapa de trabalho a partir da celula A (a do personagem).
+;  Altera A, Y.
+; -----------------------------------------------------------------------------
+.proc bfs_comeca
+    sta bfs_alvo
+    ldy #$00                ; livre -> $FF (as paredes ficam)
+@zera:
+    lda (bfs_pw), y
+    cmp #BFS_PAREDE
+    beq :+
+    lda #BFS_LONGE
+    sta (bfs_pw), y
+:
+    iny
+    cpy #240
+    bne @zera
+
+    ldy bfs_alvo
+    lda #$00
+    sta (bfs_pw), y         ; celula do personagem: distancia 0
+    sta bfs_ini
+    tya
+    sta zb_fila             ; fila = [celula do personagem]
+    lda #$01
+    sta bfs_fim
+    sta bfs_ativo
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  bfs_passo: tira 1 celula da fila e poe na fila as vizinhas livres ainda nao
+;  alcancadas, com distancia + 1.  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc bfs_passo
+    ldx bfs_ini
+    lda zb_fila, x
+    sta bfs_c
+    inx
+    txa
+    and #(BFS_FILA - 1)
+    sta bfs_ini
+
+    ldy bfs_c
+    lda (bfs_pw), y
+    clc
+    adc #$01
+    sta bfs_d
+
+    lda bfs_c               ; cima
+    cmp #16
+    bcc :+
+    sbc #16
+    jsr bfs_vizinha
+:
+    lda bfs_c               ; baixo
+    cmp #224
+    bcs :+
+    adc #16
+    jsr bfs_vizinha
+:
+    lda bfs_c               ; esquerda
+    and #$0F
+    beq :+
+    lda bfs_c
+    sec
+    sbc #$01
+    jsr bfs_vizinha
+:
+    lda bfs_c               ; direita
+    and #$0F
+    cmp #$0F
+    beq :+
+    lda bfs_c
+    clc
+    adc #$01
+    jmp bfs_vizinha         ; tail call
+:
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  bfs_vizinha: se a celula A e livre e ainda nao foi alcancada, poe bfs_d nela e
+;  coloca ela na fila.  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc bfs_vizinha
+    tay
+    lda (bfs_pw), y
+    cmp #BFS_LONGE
+    bne @fim
+    lda bfs_d
+    sta (bfs_pw), y
+    ldx bfs_fim
+    tya
+    sta zb_fila, x
+    inx
+    txa
+    and #(BFS_FILA - 1)
+    sta bfs_fim
+@fim:
+    rts
+.endproc
+
+; =============================================================================
+; zumbi_passo: anda 1 pixel DIRETO na direcao do personagem (em X e depois em Y), se nao
 ; bater na parede. Os pes do zumbi (zb_y + ZB_PES) perseguem os pes do personagem
 ; (player_y). Poe zb_moveu = 1 se andou.  Altera A, X, Y.
 ; =============================================================================
