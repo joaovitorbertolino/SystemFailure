@@ -168,6 +168,9 @@
     sta fog_y1
     lda fog_y0
     and #%11111110          ; comeca no inicio de um bloco 2x2 (tile par)
+    bne :+
+    lda #1                  ; linha 0 e do HUD (hud.s): a nevoa nao mexe nela,
+:                           ; senao o HUD de exemplo da nametable apaga o real
     sta fog_y0
 
     lda #0
