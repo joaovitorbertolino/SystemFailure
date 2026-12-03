@@ -31,7 +31,8 @@
 ; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
-CB_INVENCIVEL  = 90         ; quadros sem levar dano depois de apanhar (60 = 1 segundo)
+CB_INVENCIVEL  = 114        ; quadros sem levar dano depois de apanhar (60 = 1 segundo; 114 = 1,9 s)
+CB_ZUMBI_SOME  = 6          ; o zumbi some quando faltam esses quadros pro fim do pisca (6 = 0,1 s)
 CB_PISCA       = %00000100  ; bit de cb_invencivel que pisca o personagem (troca a cada 4 quadros)
 CB_OAM_PISCA   = $00        ; sprites que piscam: personagem ($00-$0F) e machado na mao ($10-$1F)
 CB_TOQUE       = 12         ; |dx| e |dy| menores que isso = encostou (os desenhos tem 16)
@@ -194,12 +195,31 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 ; =============================================================================
 ; cb_pisca: enquanto cb_invencivel > 0, conta pra baixo e esconde o personagem (e o
 ; machado da mao) metade do tempo. Roda depois de draw_player e machado_update, que
-; ja escreveram esses sprites neste quadro.  Altera A, X.
+; ja escreveram esses sprites neste quadro.
+; Quando faltam CB_ZUMBI_SOME quadros, o zumbi some (igual a quando o tempo dele
+; acaba), se estiver aparecendo.  Altera A, X.
 ; =============================================================================
 .proc cb_pisca
     lda cb_invencivel
     beq @fim
     dec cb_invencivel
+
+    ; --- zumbi some um pouco antes do fim do pisca (usa X: A guarda o valor de antes do dec) ---
+    ldx cb_invencivel
+    cpx #CB_ZUMBI_SOME
+    bne @pisca              ; ainda nao e a hora
+    ldx zb_estado
+    beq @pisca              ; ZB_SUMIDO = 0: ja esta sumido (ou morto), nao mexe no tempo dele
+    ldx #ZB_SUMIDO
+    stx zb_estado
+    ldx #0
+    stx zb_moveu
+    ldx #<ZB_TEMPO_SUMIDO
+    stx zb_tempo
+    ldx #>ZB_TEMPO_SUMIDO
+    stx zb_tempo+1
+
+@pisca:
     and #CB_PISCA           ; A ainda tem o valor de antes do dec
     beq @fim                ; nesta metade do tempo ele aparece
     lda #$FF                ; Y = $FF: fora da tela
@@ -215,6 +235,7 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 @fim:
     rts
 .endproc
+
 
 ; =============================================================================
 ; cb_fim_de_jogo: a vida acabou. Congela a tela CB_FIM_QUADROS quadros (o NMI
