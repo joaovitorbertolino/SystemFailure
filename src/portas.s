@@ -1,5 +1,5 @@
 ; =============================================================================
-;  portas.s - portas trancadas: o desenho muda conforme o jogador tem a chave
+;  portas.s - portas trancadas: o desenho muda quando o jogador USA a porta
 ;
 ;  Duas coisas diferentes, que andam juntas:
 ;
@@ -7,27 +7,44 @@
 ;      jogador precisa ter (bits ITEM_*) para ENTRAR em cada sala. check_doors so deixa passar
 ;      quem tem.
 ;
-;   2) O DESENHO da porta (aberta ou fechada) e trocado aqui, quando o mapa vai para a tela.
-;      A nametable na ROM nao muda: porta_tile recebe o tile do mapa em A e devolve o tile certo.
+;   2) O DESENHO da porta. Toda porta com desenho comeca FECHADA, em toda sala, tenha o jogador a chave
+;      ou nao. Ela so ABRE quando o jogador a usa: aperta na direcao dela, ja encostado, e a porta nao
+;      esta trancada. Ai porta_anima troca os tiles para os da porta ABERTA, deixa a porta aberta
+;      PORTA_QUADROS quadros (o jogo fica parado) e so depois check_doors troca de sala.
+;      Na sala nova a porta volta a ser desenhada fechada.
 ;
+;  A nametable na ROM nao muda: porta_tile recebe o tile do mapa em A e devolve o tile a desenhar.
 ;  Cada linha da tabela porta_tab descreve UM tile de porta:
-;       tile como esta no mapa | tile FECHADA | tile ABERTA | item que abre (bit ITEM_*)
-;  Se o jogador TEM o item, o tile vira o da coluna ABERTA; se NAO tem, vira o da FECHADA.
+;       tile como esta no mapa | tile FECHADA | tile ABERTA | grupo (PORTA_G_*)
+;  O tile e desenhado ABERTO so se o bit do grupo dele esta ligado em porta_open; senao, FECHADO.
 ;  Tiles que nao estao na tabela passam sem mudar.
 ;
-;  Hoje so a chave VERDE tranca portas (a Sala de Maquinas). Para a chave azul, e so acrescentar
-;  linhas nas 4 colunas (e subir PORTA_QTD) com ITEM_KEY_BLUE, e mudar room_need em salas.s.
+;  As 4 portas com desenho (tabela porta_uso, mais abaixo):
+;       Spawn, direita  |  Enfermaria, cima  |  Maquinas, esquerda  |  Maquinas, baixo
+;
+;  Hoje so a chave VERDE tranca portas (a Sala de Maquinas). Para a chave azul, e so mudar room_need
+;  em salas.s; para uma porta nova com desenho, acrescente linhas em porta_tab e em porta_uso.
 ;
 ;  Chamado por: fog_load_nametable (carga da sala), fog_reveal (tile descoberto) e
-;  porta_load_nametable (sala sem nevoa).   porta_tile altera A e preserva X e Y.
+;  porta_load_nametable (sala sem nevoa): porta_tile.   check_doors: porta_anima.
 ; =============================================================================
 
 ; --- configuracao -----------------------------------------------------------
 PORTA_PRIMEIRO = $AC        ; menor tile de porta que aparece no mapa (os de $00 a $AB passam direto)
 PORTA_QTD      = 24         ; quantas linhas tem a tabela porta_tab
+PORTA_USOS     = 4          ; quantas portas com desenho tem a tabela porta_uso
+PORTA_QUADROS  = 20         ; quadros que a porta fica aberta antes de trocar de sala (60 quadros = 1 segundo)
+PORTA_G_VERT   = %00000001  ; grupo das portas verticais (Spawn direita e Maquinas esquerda)
+PORTA_G_PAINEL = %00000010  ; grupo dos paineis horizontais (Enfermaria cima e Maquinas baixo)
 
 .segment "ZEROPAGE"
 porta_x:    .res 1          ; guarda o X de quem chamou porta_tile
+porta_open: .res 1          ; grupos de porta ABERTOS agora (bits PORTA_G_*). 0 = todas fechadas
+porta_btn:  .res 1          ; botao da porta que o jogador esta usando
+porta_uso:  .res 1          ; linha da tabela porta_uso (a porta que esta abrindo)
+porta_i:    .res 2          ; posicao (0 a 959) do tile que esta indo para a fila: linha * 32 + coluna
+porta_c:    .res 1          ; colunas que faltam na linha atual
+porta_h:    .res 1          ; linhas que faltam
 
 .segment "CODE"
 
@@ -48,16 +65,9 @@ porta_x:    .res 1          ; guarda o X de quem chamou porta_tile
     ldx porta_x             ; nao e tile de porta: devolve o X do chamador. A, Y intactos
     rts                     ; volta com A = tile original (A nao mudou durante a procura)
 @achou:
-    lda porta_tab_sem, x    ; A <- sala em que esta linha NAO troca o desenho ($FF = troca em todas). X, Y intactos
-    cmp room                ; e a sala em que o jogador esta? Z = 1 se sim. X, Y intactos
-    bne @troca              ; nao? segue a regra normal. A, X, Y intactos
-    lda porta_tab_tile, x   ; A <- o tile como esta no mapa (sem trocar). X, Y intactos
-    ldx porta_x             ; X <- X do chamador. A, Y intactos
-    rts                     ; volta com A = tile original do mapa
-@troca:
-    lda items               ; A <- itens do jogador. X, Y intactos
-    and porta_tab_item, x   ; A <- bit do item que abre esta porta, se o jogador o tem. Z = 1 se nao. X, Y intactos
-    beq @fechada            ; nao tem a chave? usa o tile de porta fechada. A, X, Y intactos
+    lda porta_open          ; A <- grupos de porta abertos agora. X, Y intactos
+    and porta_tab_grupo, x  ; A <- bit do grupo desta linha, se ele esta aberto. Z = 1 se nao. X, Y intactos
+    beq @fechada            ; grupo fechado? usa o tile de porta fechada. A, X, Y intactos
     lda porta_tab_aberta, x ; A <- tile da porta ABERTA. X, Y intactos
     ldx porta_x             ; X <- X do chamador. A, Y intactos
     rts                     ; volta com A = tile aberto
@@ -99,12 +109,113 @@ porta_x:    .res 1          ; guarda o X de quem chamou porta_tile
     rts                     ; volta
 .endproc
 
+; =============================================================================
+; porta_anima: o jogador usou uma porta que nao esta trancada. Chamada por check_doors, logo
+; antes de trocar de sala. Se a porta tem desenho (tabela porta_uso):
+;   1. liga o grupo dela em porta_open (porta_tile passa a devolver o tile ABERTO);
+;   2. poe os tiles da porta na fila da nevoa, que o NMI manda para a PPU no proximo vblank;
+;   3. espera PORTA_QUADROS quadros com a porta aberta: o jogo fica parado, porque o loop principal
+;      so continua quando esta rotina volta;
+;   4. fecha de novo (porta_open = 0), para a sala nova ser desenhada com as portas fechadas.
+; Se a porta nao tem desenho, volta na hora sem fazer nada.
+; Entrada: door_cur = a porta (formato em salas.s).   Altera A, X, Y.
+; =============================================================================
+.proc porta_anima
+    ldy #DOOR_BTN           ; Y <- posicao do botao na linha da porta. A, X intactos
+    lda (door_cur), y       ; A <- botao desta porta. X, Y intactos
+    sta porta_btn           ; [porta_btn] <- A. A, X, Y intactos
+    ldx #(PORTA_USOS - 1)   ; X <- ultima linha da tabela porta_uso. A, Y intactos
+@procura:
+    lda porta_uso_sala, x   ; A <- sala em que esta linha vale. X, Y intactos
+    cmp room                ; e a sala do jogador? Z = 1 se sim. X, Y intactos
+    bne @proxima            ; outra sala? tenta a linha de baixo. A, X, Y intactos
+    lda porta_uso_btn, x    ; A <- botao da porta desta linha. X, Y intactos
+    cmp porta_btn           ; e o botao desta porta? Z = 1 se sim. X, Y intactos
+    beq @achou              ; sim: e uma porta com desenho. A, X, Y intactos
+@proxima:
+    dex                     ; X <- X - 1: linha anterior. A, Y intactos
+    bpl @procura            ; ainda tem linhas? repete. A, X, Y intactos
+    rts                     ; porta sem desenho (ex.: Spawn -> Quarto 2): nada a animar
+
+@achou:
+    stx porta_uso           ; [porta_uso] <- linha achada (X vai ser usado como fila). A, X, Y intactos
+    lda porta_uso_grupo, x  ; A <- grupo desta porta. X, Y intactos
+    ora porta_open          ; A <- grupos abertos + este. X, Y intactos
+    sta porta_open          ; [porta_open] <- A: a partir daqui porta_tile devolve o tile ABERTO. A, X, Y intactos
+    lda porta_uso_lo, x     ; A <- posicao do 1o tile da porta (parte baixa). X, Y intactos
+    sta porta_i             ; [porta_i] <- A. A, X, Y intactos
+    lda porta_uso_hi, x     ; A <- posicao do 1o tile da porta (parte alta). X, Y intactos
+    sta porta_i+1           ; [porta_i+1] <- A. A, X, Y intactos
+    lda porta_uso_alt, x    ; A <- quantas linhas de tiles a porta tem. X, Y intactos
+    sta porta_h             ; [porta_h] <- A. A, X, Y intactos
+    ldx fog_count           ; X <- fim da fila da nevoa (0 aqui: o NMI esvaziou a fila no quadro anterior). A, Y intactos
+
+@linha:
+    ldy porta_uso           ; Y <- linha da tabela porta_uso. A, X intactos
+    lda porta_uso_larg, y   ; A <- quantas colunas de tiles a porta tem. X, Y intactos
+    sta porta_c             ; [porta_c] <- A: colunas que faltam nesta linha. A, X, Y intactos
+@tile:
+    lda map_ptr             ; A <- parte baixa do endereco do mapa da sala. X, Y intactos
+    sta col_ptr             ; [col_ptr] <- A. A, X, Y intactos
+    lda map_ptr+1           ; A <- parte alta do endereco do mapa. X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc porta_i+1           ; A <- parte alta + pagina do tile (0 a 3). X, Y intactos
+    sta col_ptr+1           ; [col_ptr+1] <- A: col_ptr aponta para o inicio da pagina do tile. A, X, Y intactos
+    ldy porta_i             ; Y <- posicao dentro da pagina. A, X intactos
+    lda (col_ptr), y        ; A <- tile do mapa (o que esta na ROM). X, Y intactos
+    jsr porta_tile          ; A <- o tile ABERTO (o grupo ja esta ligado). X, Y intactos
+    sta fog_buf+2, x        ; fila: [tile] <- A. A, X, Y intactos
+    lda porta_i+1           ; A <- pagina do tile (0 a 3). X, Y intactos
+    ora #$20                ; A <- $20 + pagina: endereco alto na PPU. X, Y intactos
+    sta fog_buf, x          ; fila: [endereco alto] <- A. A, X, Y intactos
+    lda porta_i             ; A <- posicao dentro da pagina: endereco baixo na PPU. X, Y intactos
+    sta fog_buf+1, x        ; fila: [endereco baixo] <- A. A, X, Y intactos
+    inx                     ; X <- X + 1. A, Y intactos
+    inx                     ; X <- X + 1. A, Y intactos
+    inx                     ; X <- X + 3 no total: proxima posicao livre da fila. A, Y intactos
+    inc porta_i             ; porta_i <- porta_i + 1: tile ao lado. A, X, Y intactos
+    bne @mesma_pagina       ; nao deu a volta no byte baixo? segue. A, X, Y intactos
+    inc porta_i+1           ; deu a volta: proxima pagina. A, X, Y intactos
+@mesma_pagina:
+    dec porta_c             ; [porta_c] <- [porta_c] - 1. Z = 1 se acabou a linha. A, X, Y intactos
+    bne @tile               ; faltam colunas? proximo tile. A, X, Y intactos
+    ; --- fim da linha: porta_i <- porta_i + 32 - largura (comeco da linha de baixo) ---
+    ldy porta_uso           ; Y <- linha da tabela porta_uso. A, X intactos
+    lda #32                 ; A <- 32: tiles por linha da nametable. X, Y intactos
+    sec                     ; C <- 1, antes de subtrair. A, X, Y intactos
+    sbc porta_uso_larg, y   ; A <- 32 - largura. X, Y intactos
+    clc                     ; C <- 0. A, X, Y intactos
+    adc porta_i             ; A <- porta_i + (32 - largura). C = 1 se passou de 255. X, Y intactos
+    sta porta_i             ; [porta_i] <- A. A, X, Y intactos
+    bcc @sem_vai_um         ; nao passou de 255? segue. A, X, Y intactos
+    inc porta_i+1           ; passou: proxima pagina. A, X, Y intactos
+@sem_vai_um:
+    dec porta_h             ; [porta_h] <- [porta_h] - 1. Z = 1 se acabou a porta. A, X, Y intactos
+    bne @linha              ; faltam linhas? repete. A, X, Y intactos
+    stx fog_count           ; fila pronta: por ultimo, para o NMI so ver a fila inteira. A, X, Y intactos
+
+    ; --- a porta fica aberta PORTA_QUADROS quadros (cada volta espera 1 vblank) ---
+    ldy #PORTA_QUADROS      ; Y <- quantos quadros esperar. A, X intactos
+@espera:
+    lda nmi_ready           ; A <- 1 se o NMI ja rodou neste quadro. X, Y intactos
+    beq @espera             ; ainda nao? espera. A, X, Y intactos
+    lda #0                  ; A <- 0. X, Y intactos
+    sta nmi_ready           ; [nmi_ready] <- 0: gasta este quadro (como o main_loop faz). A, X, Y intactos
+    dey                     ; Y <- Y - 1. A, X intactos
+    bne @espera             ; faltam quadros? espera o proximo. A, X, Y intactos
+
+    lda #0                  ; A <- 0. X, Y intactos
+    sta porta_open          ; [porta_open] <- 0: todas as portas voltam a ser desenhadas fechadas. A, X, Y intactos
+    rts                     ; volta para check_doors, que troca de sala
+.endproc
+
 .segment "RODATA"
 
 ; ---- porta VERTICAL da Sala de Maquinas (lado esquerdo) e do Spawn (lado direito) ----
-; ABERTA = a porta verde que ja esta no mapa. FECHADA = a porta cinza com parafusos ($4E..$7F).
-; O desenho da porta tem 2 tiles de largura por 4 de altura:
-;   Maquinas (esq): $CC $CD / $DC $DD / $EC $ED / $FC $FD        Spawn (dir): $CE $CF / $DE $DF / $EE $EF / $FE $FF
+; As duas portas usam a MESMA arte, nas duas salas (2 tiles de largura por 4 de altura):
+;   FECHADA = a porta verde fechada:           $CC $CD / $DC $DD / $EC $ED / $FC $FD
+;   ABERTA  = a porta verde entreaberta:       $CE $CF / $DE $DF / $EE $EF / $FE $FF
+; (no mapa, a da Maquinas usa o desenho $CC.. e a do Spawn usa o $CE..)
 ; ---- PAINEL HORIZONTAL (Enfermaria em cima, Sala de Maquinas embaixo) ----
 ; FECHADA = cinza com 3 luzes ($AC..$AF / $BC..$BF). ABERTA = verde cheio ($8C..$8F / $9C..$9F).
 
@@ -115,29 +226,36 @@ porta_tab_tile:
     .byte $AC,$AD,$AE,$AF,$BC,$BD,$BE,$BF      ; painel horizontal (Enfermaria em cima, Maquinas embaixo)
 ; coluna 2: tile FECHADA (sem a chave)
 porta_tab_fechada:
-    .byte $4E,$4F,$5E,$5F,$6E,$6F,$7E,$7F
-    .byte $4E,$4F,$5E,$5F,$6E,$6F,$7E,$7F
+    .byte $CC,$CD,$DC,$DD,$EC,$ED,$FC,$FD
+    .byte $CC,$CD,$DC,$DD,$EC,$ED,$FC,$FD
     .byte $AC,$AD,$AE,$AF,$BC,$BD,$BE,$BF
 ; coluna 3: tile ABERTA (com a chave)
 porta_tab_aberta:
-    .byte $CC,$CD,$DC,$DD,$EC,$ED,$FC,$FD
+    .byte $CE,$CF,$DE,$DF,$EE,$EF,$FE,$FF
     .byte $CE,$CF,$DE,$DF,$EE,$EF,$FE,$FF
     .byte $8C,$8D,$8E,$8F,$9C,$9D,$9E,$9F
-; coluna 4: item que abre a porta (a chave verde abre as tres portas)
-porta_tab_item:
-    .repeat PORTA_QTD
-    .byte ITEM_KEY_GREEN
-    .endrepeat
-; coluna 5: sala em que o desenho NAO troca (fica sempre como esta no mapa). $FF = troca em todas as salas.
-; O painel de BAIXO da Sala de Maquinas (mesmos tiles $AC..$BF do painel de cima da Enfermaria) fica sempre
-; como no mapa: fechado, com as 3 luzes.
-porta_tab_sem:
+; coluna 4: grupo da linha (liga e desliga junto em porta_open)
+porta_tab_grupo:
     .repeat 16
-    .byte $FF               ; portas verticais (Maquinas esq. e Spawn dir.): trocam em todas as salas
+    .byte PORTA_G_VERT      ; portas verticais (Maquinas esq. e Spawn dir.)
     .endrepeat
     .repeat 8
-    .byte ROOM_MAQUINAS     ; painel horizontal: na Sala de Maquinas nao troca
+    .byte PORTA_G_PAINEL    ; paineis horizontais (Enfermaria em cima, Maquinas embaixo)
     .endrepeat
+
+; ---- AS PORTAS COM DESENHO (uma linha por porta; PORTA_USOS linhas) ----
+; porta_anima acha a linha pela sala do jogador e pelo botao da porta (o mesmo da lista de portas da sala).
+; lo/hi = posicao do tile de cima/esquerda da porta na nametable (linha * 32 + coluna); larg/alt em tiles.
+;                  Spawn dir.   Enfermaria cima   Maquinas esq.   Maquinas baixo
+porta_uso_sala:  .byte ROOM_SPAWN, ROOM_ENFERMARIA, ROOM_MAQUINAS, ROOM_MAQUINAS
+porta_uso_btn:   .byte BTN_RIGHT,  BTN_UP,          BTN_LEFT,      BTN_DOWN
+porta_uso_grupo: .byte PORTA_G_VERT, PORTA_G_PAINEL, PORTA_G_VERT, PORTA_G_PAINEL
+porta_uso_lo:    .byte <(14*32+30), <(2*32+14),     <(14*32+0),    <(28*32+14)
+porta_uso_hi:    .byte >(14*32+30), >(2*32+14),     >(14*32+0),    >(28*32+14)
+porta_uso_larg:  .byte 2,           4,              2,             4
+porta_uso_alt:   .byte 4,           2,              4,             2
+porta_uso_fim:
+.assert (porta_uso_fim - porta_uso_alt) = PORTA_USOS, error, "portas.s: as tabelas porta_uso_* precisam ter PORTA_USOS linhas"
 
 ; ---- A TRANCA: itens que o jogador precisa ter para ENTRAR em cada sala -----------------------------
 ; Uma linha por sala, na ordem dos numeros ROOM_* (0, 1, 2...). 0 = a sala abre sem nada.

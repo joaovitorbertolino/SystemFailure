@@ -62,6 +62,9 @@
     eor room_need, x        ; A <- os que ainda faltam (0 = tem todos)
     bne @next               ; falta algum item? a porta continua trancada: nao entra
 
+    ; --- a porta abre na tela (se tem desenho) e so depois a sala troca ---
+    jsr porta_anima         ; porta com desenho: abre, espera e fecha. Sem desenho: volta na hora. Altera A, X, Y
+
     ; --- entrou: posiciona o personagem e carrega a sala nova ---
     ldy #DOOR_X
     lda (door_cur), y
