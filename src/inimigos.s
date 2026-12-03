@@ -11,10 +11,9 @@
 ;           (veja "CAMINHO" abaixo). Depois de ZB_TEMPO_CORRE quadros, some (volta pro 1).
 ;      Na 1a vez ele aparece ZB_TEMPO_PRIMEIRO quadros depois que o personagem sai da
 ;      1a sala (START_ROOM) pela primeira vez. Antes disso ele nao aparece (zb_liberado).;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar).
-;    - Dano, golpes e pontos ficam no combate.s (ms_morto / zb_morto dizem quem morreu).
+;    - Dano, golpes e pontos ficam no combate.s. A machadada faz o zumbi sumir; ele nunca morre.
 ;    - O ZUMBI aparece em TODAS as salas. Quando o personagem troca de sala, o zumbi some
 ;      (se estava aparecendo) e volta ZB_TEMPO_SUMIDO depois, num lugar sorteado da sala nova.
-;
 ;  O QUE ALTERAR NO main.s (3 linhas):
 ;     .include "inimigos.s"        junto dos outros .include de rotinas
 ;     start_game:  jsr inimigos_init     (depois de jsr chaves_init)
@@ -192,8 +191,6 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; zumbi_pensa: um quadro do zumbi (SUMIDO -> OLHA -> CORRE -> SUMIDO). Altera A, X, Y.
 ; =============================================================================
 .proc zumbi_pensa
-    lda zb_morto
-    bne @fim
     lda zb_liberado
     bne @liberado           ; ja saiu alguma vez: segue normal
     lda room

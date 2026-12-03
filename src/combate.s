@@ -11,18 +11,16 @@
 ;      pixels na frente do personagem. Cada golpe acerta no maximo 1 inimigo, 1 vez.
 ;        MASCARADO: morre com 1 golpe, com ou sem machado. Vale PTS_MASCARADO pontos.
 ;                   Morto, ele nao volta mais (so num jogo novo).
-;        ZUMBI:     so o MACHADO machuca. Cada machadada faz ele sumir, igual a quando o
-;                   tempo dele acaba (volta ZB_TEMPO_SUMIDO depois, em outro lugar).
-;                   Na ZB_VIDA-esima machadada ele morre de vez e vale 1000 pontos.
+;        ZUMBI:     so o MACHADO acerta, e ele NUNCA morre. Cada machadada faz ele
+;                   sumir, igual a quando o tempo dele acaba (volta ZB_TEMPO_SUMIDO
+;                   depois, em outro lugar). Nao da pontos.
 ;
 ;  O QUE ALTERAR NO main.s (3 linhas):
 ;     .include "combate.s"         depois de .include "hud.s"
 ;     start_game:  jsr combate_init     (depois de jsr inimigos_init)
 ;     state_game:  jsr combate_update   (depois de jsr parados_update)
-;  No inimigos.s: zumbi_pensa nao faz nada se zb_morto = 1. No parados.s: quem tem
-;  ms_morto = 1 nao e desenhado. zb_morto e zb_golpes ficam no variaveis.s (secao
-;  COMBATE); ms_morto fica no parados.s (1 byte por mascarado).
-;
+;  No parados.s: quem tem ms_morto = 1 nao e desenhado (1 byte por mascarado).
+;  As variaveis cb_* ficam no variaveis.s (secao COMBATE).
 ;  "Perto" (cb_perto) e a mesma conta das chaves e do machado: |dx| < N e |dy| < N,
 ;  em 8 bits sem sinal. As caixas sao os 16x16 do personagem (player_x, player_y), de
 ;  cada mascarado (ms_tab_x, ms_tab_y) e dos pes do zumbi (zb_x, zb_y + ZB_PES).
@@ -39,9 +37,8 @@ CB_TOQUE       = 12         ; |dx| e |dy| menores que isso = encostou (os desenh
 CB_ALCANCE     = 12         ; quantos pixels na frente do personagem fica o quadrado do golpe
 CB_GOLPE       = 14         ; |dx| e |dy| menores que isso (golpe x inimigo) = acertou
 CB_FIM_QUADROS = 120        ; quanto tempo a tela congela no fim de jogo (120 = 2 segundos)
-ZB_VIDA        = 3          ; machadadas pra matar o zumbi de vez
 PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 255)
-; o zumbi vale 1000 pontos = 4 x 250 (veja cb_machadada)
+
 
 .segment "CODE"
 
@@ -51,8 +48,6 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 ; =============================================================================
 .proc combate_init
     lda #0
-    sta zb_morto
-    sta zb_golpes
     sta cb_invencivel
     sta cb_acertou
     ldx #(MS_QTD - 1)       ; todos os mascarados vivos (parados.s)
@@ -116,8 +111,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 .endproc
 
 ; =============================================================================
-; cb_machadada: so o machado machuca o zumbi. Acertou: ele some (e volta depois).
-; Na ZB_VIDA-esima machadada ele morre de vez e da 1000 pontos.
+; cb_machadada: so o machado acerta o zumbi. Acertou: ele some e volta depois,
+; em outro lugar. Ele nunca morre, nao importa quantas machadadas leve.
 ; Entrada: cb_ax, cb_ay, cb_dist = quadrado do golpe (cb_golpe).  Altera A, X, Y.
 ; =============================================================================
 .proc cb_machadada
@@ -141,22 +136,6 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     lda #>ZB_TEMPO_SUMIDO
     sta zb_tempo+1
 
-    ; --- conta a machadada ---
-    inc zb_golpes
-    lda zb_golpes
-    cmp #ZB_VIDA
-    bcc @fim                ; ainda aguenta: volta depois
-    lda #1
-    sta zb_morto            ; morreu de vez: zumbi_pensa nao faz mais ele aparecer
-
-    ; --- +1000 pontos: hud_add_score so soma de 0 a 255, entao soma 250 quatro vezes ---
-    lda #4
-    sta cb_cont
-@mil:
-    lda #250
-    jsr hud_add_score       ; altera A, X, Y (cb_cont fica)
-    dec cb_cont
-    bne @mil
 @fim:
     rts
 .endproc
@@ -209,7 +188,7 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     cpx #CB_ZUMBI_SOME
     bne @pisca              ; ainda nao e a hora
     ldx zb_estado
-    beq @pisca              ; ZB_SUMIDO = 0: ja esta sumido (ou morto), nao mexe no tempo dele
+    beq @pisca              ; ZB_SUMIDO = 0: ja esta sumido, nao mexe no tempo dele
     ldx #ZB_SUMIDO
     stx zb_estado
     ldx #0
