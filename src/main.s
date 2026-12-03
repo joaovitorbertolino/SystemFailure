@@ -174,6 +174,7 @@ state_game:
 .include "parados.s"
 .include "hud.s"
 .include "combate.s"
+.include "morte.s"
 
 
 .segment "CODE"

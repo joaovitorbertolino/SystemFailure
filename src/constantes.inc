@@ -90,8 +90,10 @@ HUD_DIGITS      = 6     ; digitos dos pontos
 HUD_COL         = 11    ; primeira coluna que o HUD reescreve
 HUD_LEN         = 21    ; colunas 11 a 31
 HUD_COL_HEARTS  = 11    ; 3 coracoes: colunas 11, 12, 13
-HUD_COL_KEY_GREEN = 15  ; o atributo da sala pinta essa coluna de verde
-HUD_COL_KEY_BLUE  = 17  ; ... e essa de azul
+HUD_COL_KEY_GREEN = 15  ; hud_room_setup pinta essa coluna de verde (paleta HUD_PAL_KEY_GREEN)
+HUD_COL_KEY_BLUE  = 17  ; ... e essa de VERMELHO (paleta HUD_PAL_KEY_RED). O nome "BLUE" ficou por historico
+HUD_PAL_KEY_GREEN = 2   ; paleta de fundo da coluna da chave verde (cor 1 = $19/$1A verde em todas as salas)
+HUD_PAL_KEY_RED   = 0   ; paleta de fundo da coluna da chave vermelha (cor 1 = $16, o vermelho dos coracoes)
 HUD_COL_AXE     = 19
 HUD_COL_SCORE   = 26    ; 6 digitos: colunas 26 a 31
 
@@ -99,8 +101,8 @@ HUD_COL_SCORE   = 26    ; 6 digitos: colunas 26 a 31
 HUD_TILE_0      = $2A   ; digito 0 (1 = $2B, ..., 9 = $33)
 HUD_HEART_FULL  = $35
 HUD_HEART_EMPTY = $36
-HUD_TILE_KEY    = $37                ; icone da chave azul (cor = indice 2 da paleta 3 = azul)
-HUD_TILE_KEY_G  = $3A                ; icone da chave VERDE: o mesmo desenho, no indice 1 (verde na paleta 2 de cada sala)
+HUD_TILE_KEY    = $37                ; icone da chave vermelha (desenho na cor 1; a paleta da coluna da o vermelho)
+HUD_TILE_KEY_G  = $37                ; icone da chave verde: o mesmo tile, a paleta da coluna 15 da o verde
 HUD_TILE_AXE    = $38
 
 ; itens (bits da variavel items)

@@ -5,8 +5,8 @@
 ;  que muda (colunas 11 a 31) e montada em hud_buf a partir das variaveis
 ;  e mandada pra PPU:
 ;    col 11-13  coracoes      HUD_HEART_FULL / HUD_HEART_EMPTY
-;    col 15     chave verde   (paleta da coluna ja e verde no atributo)
-;    col 17     chave azul
+;    col 15     chave verde     (hud_room_setup forca a paleta verde nessa coluna)
+;    col 17     chave vermelha  (hud_room_setup forca a paleta vermelha; no codigo: ITEM_KEY_BLUE)
 ;    col 19     machado
 ;    col 22-25  "PTS:"
 ;    col 26-31  pontos, 6 digitos
@@ -237,6 +237,31 @@
     iny
     cpy #64
     bne @linha0
+
+    ; --- cor das chaves: o atributo do mapa vale, menos nos 2 quadrados das chaves ---
+    ; byte $23C3 (colunas 12-15): bits 3-2 = colunas 14-15 -> paleta 2 (cor 1 = verde)
+    ; byte $23C4 (colunas 16-19): bits 1-0 = colunas 16-17 -> paleta 0 (cor 1 = $16 vermelho)
+    lda map_ptr
+    sta ptr
+    lda map_ptr+1
+    clc
+    adc #3                  ; ptr <- ultima pagina da nametable (atributos em +$C0)
+    sta ptr+1
+    lda $2002
+    lda #$23
+    sta $2006
+    lda #$C3
+    sta $2006
+    ldy #$C3
+    lda (ptr), y
+    and #%11110011
+    ora #(HUD_PAL_KEY_GREEN << 2)
+    sta $2007
+    iny
+    lda (ptr), y
+    and #%11111100
+    ora #HUD_PAL_KEY_RED
+    sta $2007
 
     jsr hud_build
     jmp hud_flush

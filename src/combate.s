@@ -6,7 +6,7 @@
 ;      da sala (parados.s) e o zumbi quando ele esta aparecendo. Depois disso o
 ;      personagem fica CB_INVENCIVEL quadros piscando, sem levar dano de novo.
 ;    - VIDA EM 0: fim de jogo. A tela congela CB_FIM_QUADROS quadros (da pra ver os
-;      coracoes vazios) e o jogo recomeca da tela inicial (jmp reset, no main.s).
+;      coracoes vazios) e aparece a tela de morte (morte.s); START recomeca o jogo.
 ;    - GOLPE (botao A): acerta quem estiver num quadrado de 16x16 que fica CB_ALCANCE
 ;      pixels na frente do personagem. Cada golpe acerta no maximo 1 inimigo, 1 vez.
 ;        MASCARADO: morre com 1 golpe, com ou sem machado. Vale PTS_MASCARADO pontos.
@@ -239,8 +239,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 
 ; =============================================================================
 ; cb_fim_de_jogo: a vida acabou. Congela a tela CB_FIM_QUADROS quadros (o NMI
-; continua mandando a OAM e o HUD, entao aparecem os coracoes vazios) e recomeca
-; o jogo do zero pelo reset do main.s (RAM zerada, tela inicial). Nao volta.
+; continua mandando a OAM e o HUD, entao aparecem os coracoes vazios) e mostra
+; a tela de morte (morte.s), que espera START e recomeca pelo reset. Nao volta.
 ; =============================================================================
 .proc cb_fim_de_jogo
     ldx #CB_FIM_QUADROS
@@ -251,7 +251,7 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     sta nmi_ready
     dex
     bne @quadro
-    jmp reset
+    jmp morte_tela
 .endproc
 
 ; -----------------------------------------------------------------------------
