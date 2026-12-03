@@ -221,6 +221,7 @@ nmi:
 .include "mapas/spwan.s"
 .include "mapas/enfermaria.s"
 .include "mapas/maquinas.s"
+.include "mapas/recepcao.s"
 
 .segment "VECTORS"
 .word nmi

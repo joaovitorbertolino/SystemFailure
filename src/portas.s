@@ -261,8 +261,8 @@ porta_uso_fim:
 ; Uma linha por sala, na ordem dos numeros ROOM_* (0, 1, 2...). 0 = a sala abre sem nada.
 ; Vale para QUALQUER porta que leve a essa sala: nao precisa mexer nas listas de portas.
 ; A Sala de Maquinas so abre com a chave verde (as duas entradas: a do Spawn e a da Enfermaria).
-;                  ROOM_SPAWN  ROOM_QUARTO2  ROOM_ENFERMARIA  ROOM_MAQUINAS
-room_need:       .byte 0,          0,            0,              ITEM_KEY_GREEN
+;                  ROOM_SPAWN  ROOM_QUARTO2  ROOM_ENFERMARIA  ROOM_MAQUINAS   ROOM_RECEPCAO
+room_need:       .byte 0,          0,            0,              ITEM_KEY_GREEN, 0
 room_need_fim:
 ; Trava de compilacao: criou uma sala nova (NUM_ROOMS)? Acrescente a linha dela acima, senao o jogo
 ; leria um byte que nao e da tabela e trancaria ou destrancaria portas sem motivo.

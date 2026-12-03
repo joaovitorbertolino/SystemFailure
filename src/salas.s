@@ -157,12 +157,12 @@
 .segment "RODATA"
 
 ; tabelas das salas, na ordem dos numeros ROOM_* (0, 1, ...)
-;                    ROOM_SPAWN          ROOM_QUARTO2         ROOM_ENFERMARIA        ROOM_MAQUINAS
-room_pal_lo:   .byte <spawn_palette,   <quarto2_palette,   <enfermaria_palette,   <maquinas_palette
-room_pal_hi:   .byte >spawn_palette,   >quarto2_palette,   >enfermaria_palette,   >maquinas_palette
-room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable, <enfermaria_nametable, <maquinas_nametable
-room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable, >enfermaria_nametable, >maquinas_nametable
-room_doors_lo: .byte <spawn_doors,     <quarto2_doors,     <enfermaria_doors,     <maquinas_doors
-room_doors_hi: .byte >spawn_doors,     >quarto2_doors,     >enfermaria_doors,     >maquinas_doors
-room_fog:      .byte 1,                1,                  1,                     1   ; 1 = sala com nevoa
+;                    ROOM_SPAWN          ROOM_QUARTO2         ROOM_ENFERMARIA        ROOM_MAQUINAS         ROOM_RECEPCAO
+room_pal_lo:   .byte <spawn_palette,   <quarto2_palette,   <enfermaria_palette,   <maquinas_palette,   <recepcao_palette
+room_pal_hi:   .byte >spawn_palette,   >quarto2_palette,   >enfermaria_palette,   >maquinas_palette,   >recepcao_palette
+room_nam_lo:   .byte <spawn_nametable, <quarto2_nametable, <enfermaria_nametable, <maquinas_nametable, <recepcao_nametable
+room_nam_hi:   .byte >spawn_nametable, >quarto2_nametable, >enfermaria_nametable, >maquinas_nametable, >recepcao_nametable
+room_doors_lo: .byte <spawn_doors,     <quarto2_doors,     <enfermaria_doors,     <maquinas_doors,     <recepcao_doors
+room_doors_hi: .byte >spawn_doors,     >quarto2_doors,     >enfermaria_doors,     >maquinas_doors,     >recepcao_doors
+room_fog:      .byte 1,                1,                  1,                     1,                   1   ; 1 = sala com nevoa
 ; (room_need, a tabela dos itens exigidos para entrar em cada sala, fica em portas.s)
