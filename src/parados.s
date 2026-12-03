@@ -22,7 +22,9 @@
 ;  Dica: pra ver todos de uma vez, desligue a nevoa (room_fog = 0 no salas.s) so pra testar.
 ;
 ;  LIMITES
-;    - No maximo MS_MAX mascarados no jogo todo: cada um tem 4 sprites fixos na OAM.
+;    - No jogo todo pode ter quantos quiser, mas no maximo MS_POR_SALA (8) numa mesma
+;      sala: so os da sala atual usam vagas na OAM. Os que passarem de 8 numa sala nao
+;      aparecem na tela (mas continuam machucando), entao nao passe de 8.
 ;    - O NES so mostra 8 sprites numa mesma linha horizontal da tela. Personagem,
 ;      machado, chave e zumbi ja podem somar 8: nao ponha 2 mascarados da mesma sala
 ;      na mesma altura (Y com menos de 16 de diferenca), senao eles piscam ou somem.
@@ -33,15 +35,16 @@
 ;
 ;  Desenho: TitleSprites.chr $26-$29, $36-$39.
 ;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | zumbi $50-$67 |
-;       MASCARADOS $68-$E7 (16 bytes cada, na ordem da tabela)
+;       MASCARADOS $68-$E7 (8 vagas de 16 bytes, so os da sala atual)
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
-MS_QTD       = 7            ; quantos mascarados existem (colunas das tabelas ms_tab_*)
-MS_MAX       = 8            ; maximo: 8 x 16 bytes = OAM $68 a $E7
-MS_OAM       = $68          ; byte da OAM do 1o mascarado; o 2o fica 16 bytes depois, ...
+MS_QTD       = 12           ; quantos mascarados existem no jogo todo (colunas das tabelas ms_tab_*)
+MS_POR_SALA  = 8            ; quantos podem aparecer AO MESMO TEMPO numa sala (vagas na OAM)
+MS_OAM       = $68          ; 1a vaga na OAM; cada vaga tem 16 bytes (4 sprites)
+MS_OAM_FIM   = MS_OAM + MS_POR_SALA * 16   ; fim das vagas ($E8)
 MS_TILE_A    = $26          ; quadro A (2x2: T, T+1, T+$10, T+$11)
 MS_TILE_B    = $28          ; quadro B (respira: o corpo desce 1 pixel)
 
@@ -58,20 +61,26 @@ ms_tmp:     .res 1
 
 ; =============================================================================
 ; parados_update: chamado todo quadro, depois de inimigos_update. Desenha os
-; mascarados desta sala e esconde os outros.  Altera A, X, Y.
+; mascarados vivos e ja revelados DESTA sala, um em cada vaga da OAM (a 1a vaga e
+; MS_OAM, a proxima 16 bytes depois...), e esconde as vagas que sobraram.
+; Assim a OAM so precisa de vagas pra uma sala (MS_POR_SALA), nao pro jogo todo.
+; Altera A, X, Y.
 ; =============================================================================
 .proc parados_update
     lda #0
     sta ms_i
     lda #MS_OAM
-    sta ms_oam
+    sta ms_oam              ; proxima vaga livre na OAM
 @cada:
+    lda ms_oam
+    cmp #MS_OAM_FIM
+    bcs @esconde            ; acabaram as vagas: os outros desta sala nao aparecem
     ldx ms_i
     lda ms_tab_sala, x
     cmp room
-    bne @esconde            ; e de outra sala
+    bne @prox               ; e de outra sala: nao usa vaga
     lda ms_morto, x
-    bne @esconde            ; morreu
+    bne @prox               ; morreu
     lda ms_tab_x, x         ; tile do meio: coluna = (x + 8) / 8
     clc
     adc #8
@@ -87,25 +96,35 @@ ms_tmp:     .res 1
     lsr a
     ldx ms_tmp
     jsr in_revelado         ; C = 1 se a nevoa ja revelou (inimigos.s). Altera A, X, Y
-    bcc @esconde
-    jsr ms_desenha
-    jmp @prox
+    bcc @prox               ; ainda na nevoa: nao usa vaga
+    jsr ms_desenha          ; desenha na vaga ms_oam
+    lda ms_oam              ; proxima vaga: 16 bytes adiante
+    clc
+    adc #16
+    sta ms_oam
+@prox:
+    inc ms_i
+    lda ms_i
+    cmp #MS_QTD
+    bne @cada
+
+    ; --- esconde as vagas que sobraram (de ms_oam ate MS_OAM_FIM) ---
 @esconde:
     ldx ms_oam
+@vaga:
+    cpx #MS_OAM_FIM
+    bcs @fim
     lda #$FF                ; Y = $FF: fora da tela
     sta OAM+0, x
     sta OAM+4, x
     sta OAM+8, x
     sta OAM+12, x
-@prox:
-    lda ms_oam              ; proximo mascarado: 16 bytes adiante na OAM
+    txa
     clc
     adc #16
-    sta ms_oam
-    inc ms_i
-    lda ms_i
-    cmp #MS_QTD
-    bne @cada
+    tax
+    jmp @vaga
+@fim:
     rts
 .endproc
 
@@ -167,11 +186,17 @@ ms_tmp:     .res 1
 ; -----------------------------------------------------------------------------
 .segment "RODATA"
 
+; A 2a linha de cada tabela continua a 1a (mascarados 7 a 11).
 ;                   0           1             2             3                4                5              6
 ;                   Spawn       Quarto 2      Quarto 2      Enfermaria       Enfermaria       Maquinas       Maquinas
+;                   7             8             9              10             11
+;                   Quarto 2      Quarto 2      Recepcao       Recepcao       Recepcao
 ms_tab_sala:  .byte ROOM_SPAWN, ROOM_QUARTO2, ROOM_QUARTO2, ROOM_ENFERMARIA, ROOM_ENFERMARIA, ROOM_MAQUINAS, ROOM_MAQUINAS
-ms_tab_x:     .byte 112,        145,           112,          224,             176,              180,           70
-ms_tab_y:     .byte 112,        142,          175   ,           47,             207,             31,            63
+              .byte ROOM_QUARTO2, ROOM_QUARTO2, ROOM_RECEPCAO, ROOM_RECEPCAO, ROOM_RECEPCAO
+ms_tab_x:     .byte 112,        144,          112,          224,             176,             180,           70
+              .byte 208,          144,          111,           64,            224
+ms_tab_y:     .byte 112,        142,          175,          47,              207,             31,            63
+              .byte 56,           108,          93,            141,           161
 ms_tab_fim:
 
 ; Trava de compilacao: as 3 linhas precisam ter MS_QTD valores cada.
@@ -179,6 +204,5 @@ ms_tab_fim:
 .assert (ms_tab_y - ms_tab_x) = MS_QTD, error, "parados.s: ms_tab_x precisa ter MS_QTD valores"
 .assert (ms_tab_fim - ms_tab_y) = MS_QTD, error, "parados.s: ms_tab_y precisa ter MS_QTD valores"
 .assert MS_QTD >= 1, error, "parados.s: precisa ter pelo menos 1 mascarado"
-.assert MS_QTD <= MS_MAX, error, "parados.s: no maximo MS_MAX mascarados (a OAM acaba)"
-
+.assert MS_OAM_FIM <= $100, error, "parados.s: as MS_POR_SALA vagas nao cabem na OAM"
 .segment "CODE"
