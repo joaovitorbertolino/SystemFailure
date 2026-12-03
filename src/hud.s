@@ -235,7 +235,7 @@
     lda (map_ptr), y
     sta $2007
     iny
-    cpy #32
+    cpy #64
     bne @linha0
 
     jsr hud_build
