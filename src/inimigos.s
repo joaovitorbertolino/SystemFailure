@@ -9,8 +9,8 @@
 ;        3. CORRE:  persegue o personagem a ZB_VEL/4 pixel por quadro (o personagem anda 1),
 ;           trocando o passo a cada ZB_PASSO quadros. ACHA O CAMINHO contornando as paredes
 ;           (veja "CAMINHO" abaixo). Depois de ZB_TEMPO_CORRE quadros, some (volta pro 1).
-;      Na 1a vez ele aparece ZB_TEMPO_PRIMEIRO quadros depois do START.
-;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar).
+;      Na 1a vez ele aparece ZB_TEMPO_PRIMEIRO quadros depois que o personagem sai da
+;      1a sala (START_ROOM) pela primeira vez. Antes disso ele nao aparece (zb_liberado).;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar).
 ;    - Dano, golpes e pontos ficam no combate.s (ms_morto / zb_morto dizem quem morreu).
 ;    - O ZUMBI aparece em TODAS as salas. Quando o personagem troca de sala, o zumbi some
 ;      (se estava aparecendo) e volta ZB_TEMPO_SUMIDO depois, num lugar sorteado da sala nova.
@@ -49,7 +49,7 @@ IN_PALETA    = $02          ; paleta de sprite 2 (atributo da OAM)
 IN_OAM_ZUMBI = $50          ; byte da OAM do 1o sprite do zumbi (6 sprites = 24 bytes)
 
 ZB_PES       = 8            ; distancia do topo do desenho ate o topo dos pes (16x16 de baixo)
-ZB_TEMPO_PRIMEIRO = 180     ; quadros depois do START ate ele aparecer a 1a vez (60 = 1 segundo)
+ZB_TEMPO_PRIMEIRO = 180     ; quadros depois de sair da 1a sala pela 1a vez ate ele aparecer (60 = 1 segundo)
 ZB_TEMPO_CORRE    = 300     ; quanto tempo ele persegue antes de sumir (300 = 5 segundos)
 ZB_TEMPO_SUMIDO   = 480     ; quanto tempo fica sumido antes de aparecer de novo (480 = 8 segundos)
 ZB_SPAWN_MIN = 3            ; onde ele pode aparecer: entre 3 e 6 celulas (de 16 pixels) de
@@ -95,6 +95,7 @@ zb_alvo_ok: .res 1          ; 1 = zb_tx/zb_ty valem
 zb_caminho: .res 1          ; 1 = o ultimo pixel foi andando pelo caminho (zb_dir ja certo)
 zb_cel:     .res 1          ; celula do zumbi (temporaria)
 zb_mapa_sala: .res 1        ; sala cujas paredes estao nos mapas ($FF = nenhuma)
+zb_liberado: .res 1         ; 0 = o personagem ainda nao saiu da 1a sala: o zumbi nao aparece
 bfs_pw:     .res 2          ; mapa sendo calculado
 bfs_pr:     .res 2          ; mapa pronto (o que o zumbi usa)
 bfs_alvo:   .res 1          ; celula do personagem do mapa sendo calculado ($FF = nenhuma)
@@ -131,6 +132,7 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     sta zb_alvo_ok
     sta zb_caminho
     sta bfs_ativo
+    sta zb_liberado  
     lda #$FF
     sta zb_mapa_sala        ; paredes ainda nao lidas (le na 1a vez que entrar na sala)
     sta bfs_alvo
@@ -192,6 +194,18 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 .proc zumbi_pensa
     lda zb_morto
     bne @fim
+    lda zb_liberado
+    bne @liberado           ; ja saiu alguma vez: segue normal
+    lda room
+    cmp #START_ROOM
+    beq @fim                ; ainda na 1a sala: o zumbi nem comeca a contar
+    lda #1                  ; acabou de sair: libera o zumbi e comeca a contar
+    sta zb_liberado         ; o tempo da 1a aparicao a partir de agora
+    lda #<ZB_TEMPO_PRIMEIRO
+    sta zb_tempo
+    lda #>ZB_TEMPO_PRIMEIRO
+    sta zb_tempo+1
+@liberado:
     lda zb_estado
     cmp #ZB_OLHA
     beq @olha
