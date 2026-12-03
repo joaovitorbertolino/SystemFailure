@@ -71,7 +71,6 @@ hud_buf:      .res HUD_LEN      ; tiles das colunas 11 a 31 da linha 0
 ; COMBATE (combate.s)
 ; -----------------------------------------------------------------------------
 .segment "ZEROPAGE"
-ms_morto:      .res 1   ; 1 = o mascarado (inimigo parado) morreu
 zb_morto:      .res 1   ; 1 = o zumbi levou ZB_VIDA machadadas e morreu de vez
 zb_golpes:     .res 1   ; machadadas que o zumbi ja levou
 cb_invencivel: .res 1   ; > 0: o personagem pisca e nao leva dano (conta pra baixo)

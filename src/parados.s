@@ -1,0 +1,184 @@
+; =============================================================================
+;  parados.s - os inimigos PARADOS (mascarados)
+;
+;  O QUE FAZ
+;    - Cada mascarado fica parado num lugar fixo de uma sala, respirando (2 quadros,
+;      a cada 32). Todos usam o mesmo desenho e a paleta 2 (IN_PALETA, inimigos.s).
+;    - Fica ESCONDIDO NA NEVOA: so aparece quando o personagem revela o tile do meio
+;      dele (e depois continua visivel, porque a nevoa nao volta).
+;    - Quem morreu (ms_morto = 1, marcado pelo combate.s) nao aparece mais.
+;
+;  COMO CRIAR UM MASCARADO NOVO (so na tabela do fim deste arquivo)
+;    1. Acrescente a sala, o X e o Y dele no fim das 3 linhas ms_tab_sala, ms_tab_x e
+;       ms_tab_y (cada mascarado e uma coluna).
+;    2. Suba MS_QTD em 1.
+;    Se as 3 linhas nao tiverem MS_QTD valores, o make da erro e diz qual esta errada.
+;
+;  ONDE FICA (X, Y): canto de cima/esquerda do desenho de 16x16, em pixels. As paredes
+;  sao blocos de 16x16, entao e so contar os blocos da tela (16 de largura, 15 de altura):
+;     X = coluna * 16   (coluna 0 = borda da esquerda, 15 = borda da direita)
+;     Y = linha  * 16   (linha 0 = HUD, linha 1 = parede de cima, 14 = parede de baixo)
+;  Exemplo: o mascarado do Spawn esta na coluna 7, linha 7 -> X = 112, Y = 112.
+;  Dica: pra ver todos de uma vez, desligue a nevoa (room_fog = 0 no salas.s) so pra testar.
+;
+;  LIMITES
+;    - No maximo MS_MAX mascarados no jogo todo: cada um tem 4 sprites fixos na OAM.
+;    - O NES so mostra 8 sprites numa mesma linha horizontal da tela. Personagem,
+;      machado, chave e zumbi ja podem somar 8: nao ponha 2 mascarados da mesma sala
+;      na mesma altura (Y com menos de 16 de diferenca), senao eles piscam ou somem.
+;
+;  O QUE ALTERAR NO main.s (2 linhas):
+;     .include "parados.s"         depois de .include "inimigos.s"
+;     state_game:  jsr parados_update   (depois de jsr inimigos_update)
+;
+;  Desenho: TitleSprites.chr $26-$29, $36-$39.
+;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | zumbi $50-$67 |
+;       MASCARADOS $68-$E7 (16 bytes cada, na ordem da tabela)
+; =============================================================================
+
+; -----------------------------------------------------------------------------
+;  CONFIGURACAO
+; -----------------------------------------------------------------------------
+MS_QTD       = 7            ; quantos mascarados existem (colunas das tabelas ms_tab_*)
+MS_MAX       = 8            ; maximo: 8 x 16 bytes = OAM $68 a $E7
+MS_OAM       = $68          ; byte da OAM do 1o mascarado; o 2o fica 16 bytes depois, ...
+MS_TILE_A    = $26          ; quadro A (2x2: T, T+1, T+$10, T+$11)
+MS_TILE_B    = $28          ; quadro B (respira: o corpo desce 1 pixel)
+
+; -----------------------------------------------------------------------------
+;  Variaveis na Zero Page
+; -----------------------------------------------------------------------------
+.segment "ZEROPAGE"
+ms_morto:   .res MS_QTD     ; 1 = esse mascarado morreu (combate.s marca, combate_init zera)
+ms_i:       .res 1          ; mascarado sendo desenhado (coluna das tabelas)
+ms_oam:     .res 1          ; byte da OAM dele
+ms_tmp:     .res 1
+
+.segment "CODE"
+
+; =============================================================================
+; parados_update: chamado todo quadro, depois de inimigos_update. Desenha os
+; mascarados desta sala e esconde os outros.  Altera A, X, Y.
+; =============================================================================
+.proc parados_update
+    lda #0
+    sta ms_i
+    lda #MS_OAM
+    sta ms_oam
+@cada:
+    ldx ms_i
+    lda ms_tab_sala, x
+    cmp room
+    bne @esconde            ; e de outra sala
+    lda ms_morto, x
+    bne @esconde            ; morreu
+    lda ms_tab_x, x         ; tile do meio: coluna = (x + 8) / 8
+    clc
+    adc #8
+    lsr a
+    lsr a
+    lsr a
+    sta ms_tmp
+    lda ms_tab_y, x         ; linha = (y + 8) / 8
+    clc
+    adc #8
+    lsr a
+    lsr a
+    lsr a
+    ldx ms_tmp
+    jsr in_revelado         ; C = 1 se a nevoa ja revelou (inimigos.s). Altera A, X, Y
+    bcc @esconde
+    jsr ms_desenha
+    jmp @prox
+@esconde:
+    ldx ms_oam
+    lda #$FF                ; Y = $FF: fora da tela
+    sta OAM+0, x
+    sta OAM+4, x
+    sta OAM+8, x
+    sta OAM+12, x
+@prox:
+    lda ms_oam              ; proximo mascarado: 16 bytes adiante na OAM
+    clc
+    adc #16
+    sta ms_oam
+    inc ms_i
+    lda ms_i
+    cmp #MS_QTD
+    bne @cada
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  ms_desenha: escreve os 4 sprites (2x2) do mascarado ms_i em OAM + ms_oam.
+;  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc ms_desenha
+    ldy ms_i
+    ldx ms_oam
+
+    lda ms_tab_y, y         ; --- Y ---
+    sta OAM+0, x
+    sta OAM+4, x
+    clc
+    adc #8
+    sta OAM+8, x
+    sta OAM+12, x
+
+    lda ms_tab_x, y         ; --- X ---
+    sta OAM+3, x
+    sta OAM+11, x
+    clc
+    adc #8
+    sta OAM+7, x
+    sta OAM+15, x
+
+    lda #IN_PALETA          ; --- atributo: paleta 2 (inimigos.s) ---
+    sta OAM+2, x
+    sta OAM+6, x
+    sta OAM+10, x
+    sta OAM+14, x
+
+    lda anim_timer          ; --- tiles: T, T+1, T+$10, T+$11 ---
+    and #%00100000          ; respira a cada 32 quadros, igual ao idle do personagem
+    beq @quadro_a
+    lda #MS_TILE_B
+    jmp @tem_tile
+@quadro_a:
+    lda #MS_TILE_A
+@tem_tile:
+    sta OAM+1, x
+    clc
+    adc #$01
+    sta OAM+5, x
+    clc
+    adc #$0F
+    sta OAM+9, x
+    clc
+    adc #$01
+    sta OAM+13, x
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  TABELA DOS MASCARADOS (fica na ROM). Cada COLUNA e um mascarado: 0, 1, 2...
+;  Para criar um: acrescente sala, X e Y no fim das 3 linhas e suba MS_QTD.
+;  Para mover um: some ou tire 16 do X (1 bloco pro lado) ou do Y (1 bloco pra cima/baixo).
+; -----------------------------------------------------------------------------
+.segment "RODATA"
+
+;                   0           1             2             3                4                5              6
+;                   Spawn       Quarto 2      Quarto 2      Enfermaria       Enfermaria       Maquinas       Maquinas
+ms_tab_sala:  .byte ROOM_SPAWN, ROOM_QUARTO2, ROOM_QUARTO2, ROOM_ENFERMARIA, ROOM_ENFERMARIA, ROOM_MAQUINAS, ROOM_MAQUINAS
+ms_tab_x:     .byte 112,        145,           112,          224,             176,              180,           70
+ms_tab_y:     .byte 112,        142,          175   ,           47,             207,             31,            63
+ms_tab_fim:
+
+; Trava de compilacao: as 3 linhas precisam ter MS_QTD valores cada.
+.assert (ms_tab_x - ms_tab_sala) = MS_QTD, error, "parados.s: ms_tab_sala precisa ter MS_QTD valores"
+.assert (ms_tab_y - ms_tab_x) = MS_QTD, error, "parados.s: ms_tab_x precisa ter MS_QTD valores"
+.assert (ms_tab_fim - ms_tab_y) = MS_QTD, error, "parados.s: ms_tab_y precisa ter MS_QTD valores"
+.assert MS_QTD >= 1, error, "parados.s: precisa ter pelo menos 1 mascarado"
+.assert MS_QTD <= MS_MAX, error, "parados.s: no maximo MS_MAX mascarados (a OAM acaba)"
+
+.segment "CODE"

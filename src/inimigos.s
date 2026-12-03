@@ -1,6 +1,5 @@
 ; =============================================================================
-;  inimigos.s - os dois inimigos (zumbi em todas as salas, mascarado no Spawn)
-;
+; inimigos.s - o zumbi (aparece em todas as salas). Os parados ficam no parados.s;
 ;  O QUE FAZ
 ;    - ZUMBI (16x24): aparece de surpresa, persegue por um tempo e some:
 ;        1. SUMIDO: nao aparece. Depois de ZB_TEMPO_SUMIDO quadros, sorteia uma celula livre
@@ -12,9 +11,6 @@
 ;           (veja "CAMINHO" abaixo). Depois de ZB_TEMPO_CORRE quadros, some (volta pro 1).
 ;      Na 1a vez ele aparece ZB_TEMPO_PRIMEIRO quadros depois do START.
 ;      Ele NAO fica invisivel na nevoa (por enquanto, pra testar).
-;    - MASCARADO (16x16): fica parado no lugar dele (so no Spawn), respirando (2 quadros).
-;      Fica ESCONDIDO NA NEVOA: so aparece quando o personagem revela o tile do meio dele
-;      (e depois continua visivel, porque a nevoa nao volta).
 ;    - Dano, golpes e pontos ficam no combate.s (ms_morto / zb_morto dizem quem morreu).
 ;    - O ZUMBI aparece em TODAS as salas. Quando o personagem troca de sala, o zumbi some
 ;      (se estava aparecendo) e volta ZB_TEMPO_SUMIDO depois, num lugar sorteado da sala nova.
@@ -25,9 +21,8 @@
 ;     state_game:  jsr inimigos_update   (depois de jsr chaves_update)
 ;
 ;  Desenho: TitleSprites.chr. Zumbi: $07-$0A, $2A-$2F, $3A-$3F, $70-$77.
-;  Mascarado: $26-$29, $36-$39.
 ;  Cores: paleta de sprite 2 do ppu.s ("inimigo que persegue") nos dois.
-;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | ZUMBI $50-$67 | MASCARADO $68-$77
+;  OAM: personagem $00-$0F | machado $10-$2F | chaves $30-$4F | ZUMBI $50-$67 | MASCARADOS $68-$E7 (parados.s)
 ;
 ;  Colisao do zumbi: os pes dele (os 16x16 de baixo do desenho de 16x24) usam a mesma hitbox
 ;  do personagem (box_solid de colisao.s). A cabeca pode "entrar" na parede de cima, igual
@@ -50,10 +45,8 @@
 ; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
-MS_SALA      = ROOM_SPAWN   ; sala do mascarado (o zumbi aparece em todas)
 IN_PALETA    = $02          ; paleta de sprite 2 (atributo da OAM)
 IN_OAM_ZUMBI = $50          ; byte da OAM do 1o sprite do zumbi (6 sprites = 24 bytes)
-IN_OAM_MASC  = $68          ; byte da OAM do 1o sprite do mascarado (4 sprites = 16 bytes)
 
 ZB_PES       = 8            ; distancia do topo do desenho ate o topo dos pes (16x16 de baixo)
 ZB_TEMPO_PRIMEIRO = 180     ; quadros depois do START ate ele aparecer a 1a vez (60 = 1 segundo)
@@ -80,11 +73,6 @@ BFS_POR_QUADRO = 24         ; celulas processadas por quadro (cada uma custa ~15
 BFS_FILA     = 64           ; tamanho da fila (potencia de 2; as salas usam no maximo ~26)
 BFS_PAREDE   = $FE          ; valor de celula que e parede no mapa de distancias
 BFS_LONGE    = $FF          ; celula livre que (ainda) nao foi alcancada
-
-MS_X         = 112          ; onde o mascarado fica parado (canto de cima/esquerda), na sala do meio
-MS_Y         = 112
-MS_TILE_A    = $26          ; quadro A do mascarado (2x2: T, T+1, T+$10, T+$11)
-MS_TILE_B    = $28          ; quadro B (respira: o corpo desce 1 pixel)
 
 ; -----------------------------------------------------------------------------
 ;  Variaveis na Zero Page (prefixo zb_ = zumbi, in_ = temporarias dos inimigos)
@@ -172,7 +160,7 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
 ; Altera A, X, Y.
 ; =============================================================================
 .proc inimigos_update
-    ; --- trocou de sala: le as paredes da sala nova; o zumbi some (e reaparece depois) ---
+; --- trocou de sala: le as paredes da sala nova; o zumbi some (e reaparece depois) ---
     lda zb_mapa_sala
     cmp room
     beq @mesma_sala
@@ -195,19 +183,6 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     jsr bfs_update          ; vai calculando o mapa de distancias
     jsr zumbi_pensa
     jsr zumbi_draw
-
-    ; --- o mascarado so na sala dele ---
-    lda room
-    cmp #MS_SALA
-    bne :+
-    jmp mascarado_draw      ; tail call
-:
-    ldx #IN_OAM_MASC        ; outra sala: esconde os 4 sprites do mascarado
-    lda #$FF                ; Y = $FF: fora da tela
-    sta OAM+0, x
-    sta OAM+4, x
-    sta OAM+8, x
-    sta OAM+12, x
     rts
 .endproc
 
@@ -1133,70 +1108,6 @@ zb_fila:    .res BFS_FILA   ; fila da busca (circular)
     lda (fog_ptr), y
     and fog_mask, x
     cmp #$01                ; C = 1 se o bit estava ligado
-    rts
-.endproc
-
-; =============================================================================
-; mascarado_draw: escreve os 4 sprites (2x2) do mascarado parado. Ele respira
-; trocando de quadro a cada 32 quadros. Altera A, X.
-; =============================================================================
-.proc mascarado_draw
-    lda ms_morto
-    bne @esconde
-    ; --- escondido na nevoa ate o personagem revelar o tile do meio dele ---
-    ldx #((MS_X + 8) / 8)
-    lda #((MS_Y + 8) / 8)
-    jsr in_revelado         ; C = 1 se ja foi revelado
-    bcs @aparece
-@esconde:
-    ldx #IN_OAM_MASC
-    lda #$FF                ; Y = $FF: fora da tela
-    sta OAM+0, x
-    sta OAM+4, x
-    sta OAM+8, x
-    sta OAM+12, x
-    rts
-@aparece:
-    ldx #IN_OAM_MASC
-
-    lda #MS_Y               ; --- Y ---
-    sta OAM+0, x
-    sta OAM+4, x
-    lda #(MS_Y + 8)
-    sta OAM+8, x
-    sta OAM+12, x
-
-    lda #MS_X               ; --- X ---
-    sta OAM+3, x
-    sta OAM+11, x
-    lda #(MS_X + 8)
-    sta OAM+7, x
-    sta OAM+15, x
-
-    lda #IN_PALETA          ; --- atributo ---
-    sta OAM+2, x
-    sta OAM+6, x
-    sta OAM+10, x
-    sta OAM+14, x
-
-    lda anim_timer          ; --- tiles: T, T+1, T+$10, T+$11 ---
-    and #%00100000          ; respira a cada 32 quadros, igual ao idle do personagem
-    beq @quadro_a
-    lda #MS_TILE_B
-    jmp @tem_tile
-@quadro_a:
-    lda #MS_TILE_A
-@tem_tile:
-    sta OAM+1, x
-    clc
-    adc #$01
-    sta OAM+5, x
-    clc
-    adc #$0F
-    sta OAM+9, x
-    clc
-    adc #$01
-    sta OAM+13, x
     rts
 .endproc
 

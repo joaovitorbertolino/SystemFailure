@@ -2,9 +2,9 @@
 ;  combate.s - dano no personagem, golpe nos inimigos e pontos
 ;
 ;  O QUE FAZ
-;    - ENCOSTAR num inimigo tira 1 coracao (hud_damage). Contam o mascarado vivo e o
-;      zumbi quando ele esta aparecendo. Depois disso o personagem fica CB_INVENCIVEL
-;      quadros piscando, sem levar dano de novo.
+;    - ENCOSTAR num inimigo tira 1 coracao (hud_damage). Contam os mascarados vivos
+;      da sala (parados.s) e o zumbi quando ele esta aparecendo. Depois disso o
+;      personagem fica CB_INVENCIVEL quadros piscando, sem levar dano de novo.
 ;    - VIDA EM 0: fim de jogo. A tela congela CB_FIM_QUADROS quadros (da pra ver os
 ;      coracoes vazios) e o jogo recomeca da tela inicial (jmp reset, no main.s).
 ;    - GOLPE (botao A): acerta quem estiver num quadrado de 16x16 que fica CB_ALCANCE
@@ -18,13 +18,14 @@
 ;  O QUE ALTERAR NO main.s (3 linhas):
 ;     .include "combate.s"         depois de .include "hud.s"
 ;     start_game:  jsr combate_init     (depois de jsr inimigos_init)
-;     state_game:  jsr combate_update   (depois de jsr inimigos_update)
-;  No inimigos.s: mascarado_draw nao desenha se ms_morto = 1, e zumbi_pensa nao faz
-;  nada se zb_morto = 1. As variaveis ficam no variaveis.s (secao COMBATE).
+;     state_game:  jsr combate_update   (depois de jsr parados_update)
+;  No inimigos.s: zumbi_pensa nao faz nada se zb_morto = 1. No parados.s: quem tem
+;  ms_morto = 1 nao e desenhado. zb_morto e zb_golpes ficam no variaveis.s (secao
+;  COMBATE); ms_morto fica no parados.s (1 byte por mascarado).
 ;
 ;  "Perto" (cb_perto) e a mesma conta das chaves e do machado: |dx| < N e |dy| < N,
-;  em 8 bits sem sinal. As caixas sao os 16x16 do personagem (player_x, player_y), do
-;  mascarado (MS_X, MS_Y) e dos pes do zumbi (zb_x, zb_y + ZB_PES).
+;  em 8 bits sem sinal. As caixas sao os 16x16 do personagem (player_x, player_y), de
+;  cada mascarado (ms_tab_x, ms_tab_y) e dos pes do zumbi (zb_x, zb_y + ZB_PES).
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
@@ -45,20 +46,24 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 
 ; =============================================================================
 ; combate_init: chamado uma vez em start_game (depois de inimigos_init).
-; Todo mundo vivo, personagem sem piscar. Altera A.
+; Todo mundo vivo, personagem sem piscar. Altera A, X.
 ; =============================================================================
 .proc combate_init
     lda #0
-    sta ms_morto
     sta zb_morto
     sta zb_golpes
     sta cb_invencivel
     sta cb_acertou
+    ldx #(MS_QTD - 1)       ; todos os mascarados vivos (parados.s)
+@vivo:
+    sta ms_morto, x
+    dex
+    bpl @vivo
     rts
 .endproc
 
 ; =============================================================================
-; combate_update: chamado todo quadro, depois de inimigos_update (os inimigos ja
+; combate_update: chamado todo quadro, depois de parados_update (os inimigos ja
 ; andaram e ja estao na OAM). Altera A, X, Y.
 ; =============================================================================
 .proc combate_update
@@ -68,8 +73,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 .endproc
 
 ; =============================================================================
-; cb_golpe: o personagem esta atacando? Monta o quadrado do golpe e testa o
-; mascarado. Se nao acertou ele, testa o zumbi (cb_machadada).
+; cb_golpe: o personagem esta atacando? Monta o quadrado do golpe e testa os
+; mascarados. Se nao acertou nenhum, testa o zumbi (cb_machadada).
 ; =============================================================================
 .proc cb_golpe
     lda attack_timer
@@ -95,13 +100,11 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     lda #CB_GOLPE
     sta cb_dist
 
-    ; --- mascarado: morre com qualquer golpe ---
-    jsr cb_mascarado        ; C = 1 se ele esta nesta sala e vivo (cb_ex, cb_ey = posicao)
-    bcc @zumbi
-    jsr cb_perto            ; C = 1 se o golpe pegou nele
+    ; --- mascarados: morrem com qualquer golpe ---
+    jsr cb_mascarado        ; C = 1 se o golpe pegou num mascarado (X = qual)
     bcc @zumbi
     lda #1
-    sta ms_morto            ; inimigos.s para de desenhar ele
+    sta ms_morto, x         ; parados.s para de desenhar ele
     sta cb_acertou
     lda #PTS_MASCARADO
     jmp hud_add_score       ; soma os pontos e atualiza o HUD (tail call)
@@ -171,11 +174,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     lda #CB_TOQUE
     sta cb_dist
 
-    jsr cb_mascarado
-    bcc @zumbi
-    jsr cb_perto
-    bcs @apanha             ; encostou no mascarado
-@zumbi:
+    jsr cb_mascarado        ; C = 1 se encostou num mascarado
+    bcs @apanha
     jsr cb_zumbi
     bcc @fim
     jsr cb_perto
@@ -234,23 +234,30 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 .endproc
 
 ; -----------------------------------------------------------------------------
-;  cb_mascarado: C = 1 se o mascarado esta vivo e nesta sala. Se esta, poe a
-;  posicao dele em cb_ex, cb_ey.  Altera A.
+;  cb_mascarado: algum mascarado vivo desta sala esta perto de (cb_ax, cb_ay)?
+;  (perto = cb_perto, com cb_dist). Testa todos, na ordem da tabela do parados.s.
+;  Saida: C = 1 se sim, e X = qual (coluna das tabelas ms_tab_*).  Altera A, X.
 ; -----------------------------------------------------------------------------
 .proc cb_mascarado
-    lda ms_morto
-    bne @nao
-    lda room
-    cmp #MS_SALA
-    bne @nao
-    lda #MS_X
+    ldx #0
+@cada:
+    lda ms_tab_sala, x
+    cmp room
+    bne @prox               ; outra sala
+    lda ms_morto, x
+    bne @prox               ; ja morreu
+    lda ms_tab_x, x
     sta cb_ex
-    lda #MS_Y
+    lda ms_tab_y, x
     sta cb_ey
-    sec
-    rts
-@nao:
-    clc
+    jsr cb_perto            ; C = 1 se perto. Altera A (X fica)
+    bcs @fim                ; achou: volta com C = 1 e X = ele
+@prox:
+    inx
+    cpx #MS_QTD
+    bne @cada
+    clc                     ; nenhum perto
+@fim:
     rts
 .endproc
 
