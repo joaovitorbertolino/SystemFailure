@@ -25,8 +25,10 @@
 ;     state_game:    jsr chaves_update   (depois de jsr machado_update)
 ;
 ;  Depende dos nomes do jogo: OAM, anim_timer, room, ROOM_QUARTO2 (e ROOM_MAQUINAS, ver abaixo).
-;  O desenho esta nos tiles $30-$33 e $40-$43 do TitleSprites.chr; as cores vem das paletas de
-;  sprite que o jogo ja tem (verde = paleta 1, azul = paleta 0).
+;  O desenho esta nos tiles $30-$31 e $40-$41 do TitleSprites.chr (as duas chaves usam o mesmo desenho);
+;  as cores vem das paletas de sprite que o jogo ja tem: verde = paleta 1, a chave "azul" = paleta 2
+;  (a do zumbi: $06 contorno, $16 vermelho, $30 brilho), por isso ela aparece VERMELHA.
+;  O nome no codigo continua "azul" (ITEM_KEY_BLUE, ck_spot+1) para nao mexer no resto do jogo.
 ;
 ;  OAM: personagem $00-$0F | machado $10-$2F | CHAVES $30-$4F (2 chaves x 16 bytes)
 ;
@@ -268,7 +270,7 @@ ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_i
     sta OAM+15, y           ; [OAM+15] <- A: baixo/direita. A, X, Y intactos
 
     ; --- atributos: so a paleta (a chave nao e espelhada) ---
-    lda ck_tab_attr, x      ; A <- paleta de sprite desta chave (1 = verde, 0 = azul). X, Y intactos
+    lda ck_tab_attr, x      ; A <- paleta de sprite desta chave (1 = verde, 2 = vermelha). X, Y intactos
     sta OAM+2, y            ; [OAM+2] <- A. A, X, Y intactos
     sta OAM+6, y            ; [OAM+6] <- A. A, X, Y intactos
     sta OAM+10, y           ; [OAM+10] <- A. A, X, Y intactos
@@ -296,8 +298,8 @@ ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_i
 
 ; ---- uma entrada por chave: [0] = VERDE, [1] = AZUL ----
 ck_tab_sala:  .byte ROOM_QUARTO2, ROOM_MAQUINAS     ; sala em que cada chave aparece
-ck_tab_tile:  .byte $30, $32        ; tile de cima/esquerda (verde $30-$41, azul $32-$43)
-ck_tab_attr:  .byte $01, $00        ; paleta de sprite: 1 = verde, 0 = azul (as que o ppu.s ja tem)
+ck_tab_tile:  .byte $30, $30        ; tile de cima/esquerda: as duas usam o desenho $30-$31 / $40-$41
+ck_tab_attr:  .byte $01, $02        ; paleta de sprite: 1 = verde, 2 = vermelha (as que o ppu.s ja tem)
 ck_tab_fase:  .byte   0,   4        ; em que passo do ciclo a chave comeca (a azul esta no meio)
 ck_tab_ini:   .byte   0, CK_LUGARES  ; onde comecam os lugares de cada chave nas tabelas abaixo
 ; item que cada chave da ao jogador ao ser pega (0 = essa chave ainda nao da pra pegar).
