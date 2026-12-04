@@ -16,7 +16,7 @@ O personagem acorda num hospital abandonado e precisa escapar. A visão é de ci
 |---|---|
 | Direcional | Anda. Para passar por uma porta, encoste nela e aperte na direção dela. |
 | A | Ataca. |
-| START | Começa a partida na tela inicial. Nas telas de morte e vitória, volta para a tela inicial. |
+| START | Começa a partida na tela inicial. Na tela de morte, volta para a tela inicial. A tela de vitória passa sozinha. |
 | START ou A | Pula as telas de aviso ("O HOSPITAL", "A RUA"). |
 | SELECT + START | Na tela inicial, começa a partida no **modo de teste**: o personagem não toma dano. A tela "O HOSPITAL" mostra "MODO TESTE". |
 
@@ -25,7 +25,7 @@ O personagem acorda num hospital abandonado e precisa escapar. A visão é de ci
 ```text
 tela inicial → START → "O HOSPITAL" (2 s) → Spawn → ... → porta vermelha da Recepção
      ↑                                                              ↓
-     └──── START ──── "A RUA / EM BREVE" (2 s) ←── START ──── "VOCE ESCAPOU DO HOSPITAL"
+     └──────────── "A RUA / EM BREVE" (2 s) ←── música se corrompe (7,5 s) ── "VOCE ESCAPOU DO HOSPITAL"
      └──── START ──── "VOCE MORREU" ←── vida em 0
 ```
 
@@ -204,7 +204,7 @@ O NES não toca arquivos de áudio. Ele tem um chip de som com 4 canais (2 de on
 | Hospital | Da tela "O HOSPITAL" em diante, durante o jogo. Valsa lenta, como uma caixinha de música. Repete. |
 | Perseguição | Enquanto o zumbi está aparecendo. Rápida e tensa. Repete. |
 | Morte | Quando a vida chega a 0. Toca 1 vez. |
-| Vitória | Na tela de vitória. Toca 1 vez. |
+| Vitória | Na tela de vitória. A fanfarra toca limpa e vai se corrompendo até desmoronar e cortar (7,5 s); aí aparece "A RUA / EM BREVE". Toca 1 vez. |
 
 ### Efeitos sonoros
 

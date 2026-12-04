@@ -170,6 +170,121 @@ vit_fundo = ["inst:69", "dec:6",                        # duty 25%, volume 5: te
 vit_tri = ["C3:36", "G2:36", "C3:36", "E3:36", "F2:48", "G2:48", "G2:48", "C3:72", "fim"]
 vit_ruido = ["inst:51"] + rep(["R3:2", "-:10"], 20) + ["inst:54", "R1:30", "-:90", "fim"]   # chimbal e prato no fim
 
+# ---- A VITORIA SE CORROMPE ----------------------------------------------------------
+# A fanfarra toca 1 vez. Do quadro VIT_LIMPA em diante, cada nota tem uma chance
+# crescente de sair com defeito (desafinada, gaguejando, falhando, com outro timbre; no
+# ruido, chiado no lugar do silencio). No fim, tudo desmorona como uma fita parando e corta.
+# Cada nota ou pausa mantem a duracao original, entao os 4 canais continuam no ritmo.
+# O sorteio usa sementes fixas: rodar o script de novo gera os mesmos bytes.
+# Total: 360 (fanfarra) + VIT_FIM = 450 quadros = 7,5 segundos.
+import random
+
+VIT_LIMPA = 60             # quadros iniciais sem nenhum defeito (1 segundo)
+VIT_RAMPA = 240            # em quantos quadros a chance de defeito chega ao maximo
+VIT_CHANCE_MAX = 0.9
+VIT_FIM = 90               # duracao do desmoronamento final (1,5 segundo)
+NOMES_NOTA = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def nome_nota(m):
+    return "%s%d" % (NOMES_NOTA[m % 12], m // 12 - 1)
+
+
+def nota_cabe(m, canal):
+    return 0 <= m + (12 if canal == 2 else 0) - NOTA0_MIDI < NUM_NOTAS
+
+
+def duracao(eventos):
+    return sum(int(e.split(":")[1]) for e in eventos if e != "fim" and not e.startswith(("inst", "dec")))
+
+
+def vit_chance(t):
+    return min(VIT_CHANCE_MAX, max(0.0, (t - VIT_LIMPA) / VIT_RAMPA))
+
+
+def gagueja(nome, d):
+    """a nota vira pedacos de 2 quadros com 1 de silencio, somando os mesmos d quadros"""
+    out = []
+    while d >= 3:
+        out += ["%s:2" % nome, "-:1"]
+        d -= 3
+    if d:
+        out.append("%s:%d" % (nome, d))
+    return out
+
+
+def corrompe(eventos, canal, inicio, semente):
+    rnd = random.Random(semente)
+    out, t, inst = [], inicio, 0
+    for ev in eventos:
+        if ev.startswith(("inst", "dec")):
+            if ev.startswith("inst"):
+                inst = int(ev.split(":")[1])
+            out.append(ev)
+            continue
+        nome, d = ev.split(":")
+        d = int(d)
+        chance = vit_chance(t)
+        t += d
+        if rnd.random() >= chance:
+            out.append(ev)
+            continue
+        if canal == 3:                                   # ruido: periodo errado e chiado
+            vol = min(15, 2 + int(chance * 10))
+            per = rnd.randrange(16)
+            out += ["inst:%d" % (0x30 | vol), "R%d:%d" % (per, d), "inst:%d" % inst]
+            continue
+        if nome == "-":                                  # pausa nos pulsos/triangulo: fica
+            out.append(ev)
+            continue
+        m = midi(nome)
+        tipo = rnd.choice(["desafina", "desafina", "gagueja", "falha"] + (["timbre"] if canal < 2 else []))
+        if tipo == "desafina":
+            m2 = m + rnd.choice([1, -1, 6, -6, 12, -12, 13])
+            out.append("%s:%d" % (nome_nota(m2) if nota_cabe(m2, canal) else nome, d))
+        elif tipo == "gagueja":
+            out += gagueja(nome, d)
+        elif tipo == "falha":
+            out.append("-:%d" % d)
+        else:                                            # timbre: outro duty, mesmo volume
+            out += ["inst:%d" % ((rnd.randrange(4) << 6) | (inst & 15)), ev, "inst:%d" % inst]
+    return out
+
+
+def desmorona(canal, inicio_midi, duty, vol, semente):
+    """o final: escala descendo e ficando mais lenta (fita parando); no ruido, chiado forte"""
+    rnd = random.Random(semente)
+    out, t = [], 0
+    if canal == 3:
+        for i in range(30):
+            out += ["inst:%d" % (0x30 | max(1, 12 - i // 3)), "R%d:2" % rnd.randrange(16)]
+            t += 2
+    else:
+        if canal < 2:
+            out.append("dec:0")
+        m, d, k = inicio_midi, 2, 0
+        while t + d <= VIT_FIM - 30 and nota_cabe(m, canal):
+            if canal < 2:
+                out.append("inst:%d" % ((duty << 6) | max(1, vol - k // 4)))
+            out.append("%s:%d" % (nome_nota(m), d))
+            t += d
+            m -= 1
+            k += 1
+            if k % 6 == 0:
+                d += 1
+    return out + ["-:%d" % (VIT_FIM - t), "fim"]
+
+
+def vit_corrompida(base, canal, semente, inicio_midi, duty=0, vol=0):
+    limpo = [e for e in base if e != "fim"]
+    return corrompe(limpo, canal, 0, semente) + desmorona(canal, inicio_midi, duty, vol, semente + 2)
+
+
+vit_c_melodia = vit_corrompida(vit_melodia, 0, 10, midi("C6"), duty=2, vol=8)
+vit_c_fundo = vit_corrompida(vit_fundo, 1, 20, midi("F#5"), duty=1, vol=5)
+vit_c_tri = vit_corrompida(vit_tri, 2, 30, midi("C4"))
+vit_c_ruido = vit_corrompida(vit_ruido, 3, 40, 0)
+
 # ---- MUSICA 4: TELA INICIAL (repete) ---------------------------------------------
 # Lenta, em Re menor, com um monitor cardiaco de hospital fazendo "bip" por baixo. No ultimo
 # compasso o bip vira o som continuo do monitor (alguem morrendo) e a musica recomeca.
@@ -185,7 +300,7 @@ MUSICAS = [
     ("MUS_HOSPITAL", "hospital", [hosp_melodia, hosp_fundo, hosp_tri, hosp_ruido]),
     ("MUS_PERSEGUE", "perseguicao", [pers_lead, pers_trem, pers_tri, pers_ruido]),
     ("MUS_MORTE", "morte", [morte_melodia, morte_fundo, morte_tri, morte_ruido]),
-    ("MUS_VITORIA", "vitoria", [vit_melodia, vit_fundo, vit_tri, vit_ruido]),
+    ("MUS_VITORIA", "vitoria", [vit_c_melodia, vit_c_fundo, vit_c_tri, vit_c_ruido]),
     ("MUS_TITULO", "titulo", [tit_melodia, tit_monitor, tit_baixo, tit_vento]),
 ]
 
@@ -390,6 +505,9 @@ def gera_asm(compiladas):
     for i, (const, _, _) in enumerate(MUSICAS):
         L.append("%s = %d" % (const, i))
     L.append("MUS_QTD = %d" % len(MUSICAS))
+    L.append("; duracao de cada musica em quadros (1 volta). vitoria.s espera MUS_VITORIA_QUADROS")
+    for const, _, canais in MUSICAS:
+        L.append("%s_QUADROS = %d" % (const, duracao(canais[0])))
     L += ["", '.segment "RODATA"', "",
           "; periodo de cada nota (indice 0 = C2). Pulso: CPU / (16 * f) - 1. O triangulo",
           "; usa a mesma tabela e soa 1 oitava abaixo."]

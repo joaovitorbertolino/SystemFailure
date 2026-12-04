@@ -7,11 +7,11 @@
 ;    e escreve, no fundo preto:
 ;          VOCE ESCAPOU DO HOSPITAL   (verde,  linha 10)
 ;          PONTOS: 000000             (branco, linha 15)
-;          APERTE START               (branco, linha 20)
-;    Fica esperando o jogador APERTAR START (apertar agora: segurar desde antes
-;    nao conta), mostra a tela "A RUA" / "EM BREVE" por 2 segundos (rua_tela, em
-;    intro.s) e recomeca o jogo do zero pelo reset (main.s), que volta para a
-;    tela inicial.
+;    A fanfarra da vitoria (MUS_VITORIA) toca limpa e vai se corrompendo ate desmoronar
+;    e cortar (a corrupcao esta escrita nas notas, em tools/musica/compor.py). Quando ela
+;    acaba (MUS_VITORIA_QUADROS quadros), passa sozinha para a tela "A RUA" / "EM BREVE"
+;    por 2 segundos (rua_tela, em intro.s) e recomeca o jogo do zero pelo reset (main.s),
+;    que volta para a tela inicial. Nenhum botao pula esta tela.
 ;
 ;  FONTE: as letras A-Z sao os tiles $10-$29 do Rooms.chr (pattern table do fundo
 ;  no jogo), os digitos sao $2A-$33 (HUD_TILE_0) e ':' e $34. As letras usam a cor
@@ -24,13 +24,17 @@
 ; posicao na nametable 0 ($2000) de um texto: linha (0 a 29) e coluna (0 a 31)
 .define VITORIA_POS(lin, col) ($2000 + (lin) * 32 + (col))
 
+.segment "ZEROPAGE"
+vit_tempo:  .res 2          ; quadros que faltam para a musica corrompida acabar (16 bits)
+
 .segment "CODE"
 
 ; =============================================================================
-; vitoria_tela: monta a tela de vitoria, espera START e reinicia o jogo. Nao volta.
+; vitoria_tela: monta a tela de vitoria, espera a musica corromper ate o fim,
+; mostra "A RUA" e reinicia o jogo. Nao volta.
 ; =============================================================================
 .proc vitoria_tela
-    lda #MUS_VITORIA        ; vinheta da vitoria: toca 1 vez enquanto espera o START
+    lda #MUS_VITORIA        ; a fanfarra, que vai se corrompendo ate sumir (compor.py)
     jsr musica_toca
     ; --- desliga NMI e tela: so assim da pra escrever a nametable inteira ---
     lda #$00
@@ -107,12 +111,6 @@
     cpx #HUD_DIGITS
     bne @digito
 
-    lda #<vitoria_txt_start
-    sta ptr
-    lda #>vitoria_txt_start
-    sta ptr+1
-    jsr morte_texto
-
     ; --- religa a tela no proximo vblank ---
     bit $2002
 @vblank:
@@ -126,19 +124,25 @@
     lda #PPUCTRL_GAME       ; NMI ligado + fundo no Rooms.chr (onde esta a fonte)
     sta $2000
 
-    ; --- espera o jogador APERTAR START ---
+    ; --- espera a musica corromper ate o fim: MUS_VITORIA_QUADROS quadros (gerado pelo
+    ;     compor.py). Passa sozinho, sem botao. Contador de 16 bits: passa de 255.
+    lda #<MUS_VITORIA_QUADROS
+    sta vit_tempo
+    lda #>MUS_VITORIA_QUADROS
+    sta vit_tempo+1
 @espera:
     lda nmi_ready
     beq @espera
     lda #0
     sta nmi_ready
-    jsr read_controller
-    lda pad1
-    and #BTN_START
-    beq @espera             ; START solto
-    lda pad1_old
-    and #BTN_START
-    bne @espera             ; ja estava apertado no quadro anterior
+    lda vit_tempo           ; vit_tempo <- vit_tempo - 1 (16 bits)
+    bne :+
+    dec vit_tempo+1
+:   dec vit_tempo
+    lda vit_tempo
+    ora vit_tempo+1
+    bne @espera             ; ainda nao chegou a 0
+    jsr musica_para         ; garante o silencio antes da proxima tela
     jsr rua_tela            ; "A RUA" / "EM BREVE" por 2 segundos (intro.s)
     jmp reset               ; jogo novo, desde a tela inicial
 .endproc
@@ -157,10 +161,6 @@ vitoria_txt_venceu:                             ; 24 letras: coluna (32 - 24) / 
 vitoria_txt_pontos:                             ; 8 + 6 digitos = 14: coluna 9
     .dbyt VITORIA_POS(15, 9)
     TEXTO "PONTOS: "
-    .byte $FF
-vitoria_txt_start:                              ; 12 letras: coluna 10
-    .dbyt VITORIA_POS(20, 10)
-    TEXTO "APERTE START"
     .byte $FF
 
 .segment "CODE"
