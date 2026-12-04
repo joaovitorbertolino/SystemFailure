@@ -1,3 +1,6 @@
 # arquivos gerados pelo make (a pasta fica no repositorio por causa do .gitkeep)
 build/*
 !build/.gitkeep
+
+# cache que o Python cria sozinho (tools/musica/compor.py)
+__pycache__/
