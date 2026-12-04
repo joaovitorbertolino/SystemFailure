@@ -30,6 +30,8 @@
 ; vitoria_tela: monta a tela de vitoria, espera START e reinicia o jogo. Nao volta.
 ; =============================================================================
 .proc vitoria_tela
+    lda #MUS_VITORIA        ; vinheta da vitoria: toca 1 vez enquanto espera o START
+    jsr musica_toca
     ; --- desliga NMI e tela: so assim da pra escrever a nametable inteira ---
     lda #$00
     sta $2000

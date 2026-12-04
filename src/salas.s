@@ -17,6 +17,11 @@
 ;  e o jogador aperta na direcao dela. Assim, passar ao lado da porta num
 ;  corredor nao troca de sala.
 ; =============================================================================
+TRANCA_QUADROS = 30         ; intervalo entre dois "tum-tum" segurando o direcional (30 = 0,5 s)
+
+.segment "ZEROPAGE"
+tranca_espera: .res 1       ; quadros ate poder tocar o "tum-tum" de novo
+
 .segment "CODE"
 
 ; =============================================================================
@@ -24,6 +29,10 @@
 ;              carrega a sala de destino
 ; =============================================================================
 .proc check_doors
+    lda tranca_espera       ; intervalo entre dois "tum-tum" de porta trancada
+    beq :+
+    dec tranca_espera
+:
     lda door_ptr
     sta door_cur
     lda door_ptr+1
@@ -63,7 +72,7 @@
     ; --- so escapa quem tem a CHAVE VERMELHA (ITEM_KEY_BLUE: o nome "BLUE" e historico) ---
     lda items
     and #ITEM_KEY_BLUE
-    beq @next               ; sem a chave vermelha? a porta vermelha continua trancada
+    beq @trancada           ; sem a chave vermelha? a porta vermelha continua trancada
     jmp vitoria_tela        ; tem a chave: monta a tela de vitoria e reinicia (nao volta)
 @sala_real:
 
@@ -72,7 +81,7 @@
     lda room_need, x        ; A <- itens que o jogador precisa ter (0 = sala livre)
     and items               ; A <- os que ele tem
     eor room_need, x        ; A <- os que ainda faltam (0 = tem todos)
-    bne @next               ; falta algum item? a porta continua trancada: nao entra
+    bne @trancada           ; falta algum item? a porta continua trancada: nao entra
 
     ; --- a porta abre na tela (se tem desenho) e so depois a sala troca ---
     jsr porta_anima         ; porta com desenho: abre, espera e fecha. Sem desenho: volta na hora. Altera A, X, Y
@@ -88,6 +97,15 @@
     lda (door_cur), y
     tax
     jmp load_room           ; load_room termina com rts
+
+    ; --- porta trancada: "tum-tum" (no maximo 1 a cada TRANCA_QUADROS) e nao entra ---
+@trancada:
+    lda tranca_espera
+    bne @next               ; ainda no intervalo: nao repete o som
+    lda #TRANCA_QUADROS
+    sta tranca_espera
+    lda #SFX_TRANCADA       ; musica.s. Altera A, X, Y (door_cur fica)
+    jsr sfx_toca
 
 @next:
     lda door_cur

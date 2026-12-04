@@ -62,6 +62,11 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     sta ms_morto, x
     dex
     bpl @vivo
+    ldx #(MS_VISTO_BYTES - 1)
+@nao_visto:
+    sta ms_visto, x         ; e nenhum apareceu ainda (o susto toca de novo)
+    dex
+    bpl @nao_visto
     rts
 .endproc
 
@@ -109,6 +114,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     lda #1
     sta ms_morto, x         ; parados.s para de desenhar ele
     sta cb_acertou
+    lda #SFX_INIMIGO        ; som do inimigo acertado (musica.s). Altera A, X, Y
+    jsr sfx_toca
     lda #PTS_MASCARADO
     jmp hud_add_score       ; soma os pontos e atualiza o HUD (tail call)
 @zumbi:
@@ -132,6 +139,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     bcc @fim
     lda #1
     sta cb_acertou
+    lda #SFX_INIMIGO        ; o mesmo som quando a machadada faz o zumbi sumir
+    jsr sfx_toca
 
     ; --- some, igual a quando o tempo dele acaba (inimigos.s) ---
     lda #ZB_SUMIDO
@@ -170,6 +179,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
     jsr cb_perto
     bcc @fim                ; nao encostou em ninguem
 @apanha:
+    lda #SFX_DANO           ; som de dano (musica.s). Altera A, X, Y
+    jsr sfx_toca
     lda #CB_INVENCIVEL
     sta cb_invencivel
     jsr hud_damage          ; hp - 1 e o HUD atualiza (hud.s)
@@ -231,6 +242,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 ; a tela de morte (morte.s), que espera START e recomeca pelo reset. Nao volta.
 ; =============================================================================
 .proc cb_fim_de_jogo
+    lda #MUS_MORTE          ; a vinheta da morte comeca junto com a tela congelada
+    jsr musica_toca         ; altera A, X, Y
     ldx #CB_FIM_QUADROS
 @quadro:
     lda nmi_ready           ; espera o proximo NMI (1 quadro)

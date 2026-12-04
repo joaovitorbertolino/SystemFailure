@@ -27,7 +27,8 @@
     sta attack_timer
     lda #0
     sta moving
-    rts
+    lda #SFX_MACHADO        ; "vuuush" do golpe (musica.s). Altera A, X, Y
+    jmp sfx_toca            ; (tail call: o rts de la volta a quem chamou)
 
 @move:
     lda #0

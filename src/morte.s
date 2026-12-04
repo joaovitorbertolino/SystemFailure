@@ -40,6 +40,8 @@
 ; morte_tela: monta a tela de morte, espera START e reinicia o jogo. Nao volta.
 ; =============================================================================
 .proc morte_tela
+    lda #MUS_MORTE          ; vinheta da morte (ja comecou em cb_fim_de_jogo: aqui so garante)
+    jsr musica_toca
     ; --- desliga NMI e tela: so assim da pra escrever a nametable inteira ---
     lda #$00
     sta $2000

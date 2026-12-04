@@ -74,6 +74,8 @@ ax_vdy:     .res 1          ; deslocamento Y do quadro em relacao ao personagem 
     sta ax_have             ; [ax_have] <- A: PEGOU o machado. A, X, Y intactos
     lda #ITEM_AXE           ; A <- bit do machado. X, Y intactos
     jsr hud_give_item       ; mostra o machado no HUD. Altera A, X
+    lda #SFX_PEGA_MACHADO   ; "clunk-shiiing" de pegar a arma (musica.s). Altera A, X, Y
+    jsr sfx_toca
 
 @desenha:
     jmp machado_draw        ; desenha no chao ou na mao (tail call)

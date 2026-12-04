@@ -135,7 +135,8 @@ porta_h:    .res 1          ; linhas que faltam
 @proxima:
     dex                     ; X <- X - 1: linha anterior. A, Y intactos
     bpl @procura            ; ainda tem linhas? repete. A, X, Y intactos
-    rts                     ; porta sem desenho (ex.: Spawn -> Quarto 2): nada a animar
+    lda #SFX_PORTA_NORMAL   ; porta sem desenho (ex.: Spawn -> Quarto 2): nada a animar, so
+    jmp sfx_toca            ; os passos de atravessar (musica.s; tail call). Altera A, X, Y
 
 @achou:
     stx porta_uso           ; [porta_uso] <- linha achada (X vai ser usado como fila). A, X, Y intactos
@@ -193,6 +194,9 @@ porta_h:    .res 1          ; linhas que faltam
     dec porta_h             ; [porta_h] <- [porta_h] - 1. Z = 1 se acabou a porta. A, X, Y intactos
     bne @linha              ; faltam linhas? repete. A, X, Y intactos
     stx fog_count           ; fila pronta: por ultimo, para o NMI so ver a fila inteira. A, X, Y intactos
+
+    lda #SFX_PORTA_ABRE     ; rangido da porta, do tamanho do tempo aberta (musica.s). Altera A, X, Y
+    jsr sfx_toca
 
     ; --- a porta fica aberta PORTA_QUADROS quadros (cada volta espera 1 vblank) ---
     ldy #PORTA_QUADROS      ; Y <- quantos quadros esperar. A, X intactos

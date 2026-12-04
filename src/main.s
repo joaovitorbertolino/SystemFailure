@@ -66,6 +66,10 @@ vblankwait2:
     sta pad1
     sta pad1_old
 
+    jsr musica_init         ; liga o chip de som, em silencio (musica.s)
+    lda #MUS_TITULO         ; musica da tela inicial (comeca quando o NMI ligar)
+    jsr musica_toca
+
     ; paleta da tela inicial
     lda #<titleScreen_palette
     sta ptr
@@ -127,6 +131,7 @@ state_game:
     jsr machado_update     ; atualiza o machado 
     jsr chaves_update
     jsr inimigos_update     ; zumbi persegue, mascarado fica parado
+    jsr musica_escolhe      ; zumbi aparecendo: musica de perseguicao; senao, a do hospital
     jsr parados_update      ; inimigos parados (parados.s)
     jsr combate_update      ; dano, golpes nos inimigos e pontos (combate.s)
     jmp main_loop
@@ -141,6 +146,12 @@ state_game:
     beq :+                  ; SELECT solto: A = 0 (jogo normal)
     lda #1                  ; SELECT segurado: A = 1 (modo de teste)
 :   sta modo_teste
+
+    ; --- musica do hospital: comeca junto com a tela "O HOSPITAL" e segue no jogo ---
+    lda #MUS_HOSPITAL
+    jsr musica_toca
+    lda #SFX_START          ; sino "dim-dom" de comecar a partida
+    jsr sfx_toca
 
     ; --- tela de situacao "O HOSPITAL" antes de entrar na primeira sala ---
     jsr hospital_tela       ; mostra o texto (e "MODO TESTE", se ligado), espera e volta com a tela desligada
@@ -187,6 +198,7 @@ state_game:
 .include "morte.s"
 .include "vitoria.s"
 .include "intro.s"
+.include "musica.s"
 
 
 .segment "CODE"
@@ -197,6 +209,8 @@ state_game:
 nmi:
     pha
     txa
+    pha
+    tya                     ; Y tambem: hud_flush e musica_update usam Y
     pha
 
     ; OAM DMA: copia a pagina $0200 inteira (64 sprites) para a PPU
@@ -218,9 +232,15 @@ nmi:
     sta $2005
     sta $2005
 
+    jsr sfx_update          ; efeitos sonoros: antes da musica, para o canal ser devolvido
+                            ; no mesmo quadro em que o efeito acaba (musica.s)
+    jsr musica_update       ; som: depois da PPU, porque nao precisa do vblank (musica.s)
+
     lda #1
     sta nmi_ready
 
+    pla
+    tay
     pla
     tax
     pla
@@ -235,6 +255,7 @@ nmi:
 .include "mapas/enfermaria.s"
 .include "mapas/maquinas.s"
 .include "mapas/recepcao.s"
+.include "musica_dados.s"     ; GERADO por tools/musica/compor.py
 
 .segment "VECTORS"
 .word nmi

@@ -47,6 +47,7 @@ MS_OAM       = $68          ; 1a vaga na OAM; cada vaga tem 16 bytes (4 sprites)
 MS_OAM_FIM   = MS_OAM + MS_POR_SALA * 16   ; fim das vagas ($E8)
 MS_TILE_A    = $26          ; quadro A (2x2: T, T+1, T+$10, T+$11)
 MS_TILE_B    = $28          ; quadro B (respira: o corpo desce 1 pixel)
+MS_VISTO_BYTES = (MS_QTD + 7) / 8   ; bytes de ms_visto (1 bit por mascarado)
 
 ; -----------------------------------------------------------------------------
 ;  Variaveis na Zero Page
@@ -56,6 +57,7 @@ ms_morto:   .res MS_QTD     ; 1 = esse mascarado morreu (combate.s marca, combat
 ms_i:       .res 1          ; mascarado sendo desenhado (coluna das tabelas)
 ms_oam:     .res 1          ; byte da OAM dele
 ms_tmp:     .res 1
+ms_visto:   .res MS_VISTO_BYTES     ; 1 bit por mascarado: 1 = ja apareceu (o susto nao repete)
 
 .segment "CODE"
 
@@ -97,6 +99,7 @@ ms_tmp:     .res 1
     ldx ms_tmp
     jsr in_revelado         ; C = 1 se a nevoa ja revelou (inimigos.s). Altera A, X, Y
     bcc @prox               ; ainda na nevoa: nao usa vaga
+    jsr ms_susto            ; 1a vez que aparece? toca o susto
     jsr ms_desenha          ; desenha na vaga ms_oam
     lda ms_oam              ; proxima vaga: 16 bytes adiante
     clc
@@ -125,6 +128,31 @@ ms_tmp:     .res 1
     tax
     jmp @vaga
 @fim:
+    rts
+.endproc
+
+; -----------------------------------------------------------------------------
+;  ms_susto: se o mascarado ms_i ainda nao tinha aparecido, marca e toca o susto.
+;  Altera A, X, Y.
+; -----------------------------------------------------------------------------
+.proc ms_susto
+    lda ms_i
+    lsr a
+    lsr a
+    lsr a
+    tay                     ; Y <- byte de ms_visto (ms_i / 8)
+    lda ms_i
+    and #%00000111
+    tax                     ; X <- bit dentro do byte (ms_i mod 8)
+    lda ms_bit, x
+    and ms_visto, y
+    bne @ja_visto
+    lda ms_bit, x
+    ora ms_visto, y
+    sta ms_visto, y
+    lda #SFX_MASCARADO      ; musica.s
+    jmp sfx_toca
+@ja_visto:
     rts
 .endproc
 
@@ -218,6 +246,8 @@ ms_tab_y:     .byte 112,        142,          175,          48,              207
               .byte 32,           96,           128,           160
               .byte 32,           145,          177
 ms_tab_fim:
+
+ms_bit:       .byte $01, $02, $04, $08, $10, $20, $40, $80   ; bit de cada mascarado em ms_visto
 
 ; Trava de compilacao: as 3 linhas precisam ter MS_QTD valores cada.
 .assert (ms_tab_x - ms_tab_sala) = MS_QTD, error, "parados.s: ms_tab_sala precisa ter MS_QTD valores"

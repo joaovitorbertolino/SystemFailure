@@ -196,6 +196,8 @@ ck_n:       .res 1          ; numero da chave que acabou de ser pega (hud_give_i
     stx ck_n                ; guarda o numero da chave (hud_give_item altera X). A, X, Y intactos
     lda ck_tab_item, x      ; A <- bit do item desta chave. X, Y intactos
     jsr hud_give_item       ; items <- items OU A; monta o HUD (acende o icone). Altera A, X. Y intacto
+    lda #SFX_CHAVE          ; som da chave: arpejo de caixinha de musica (musica.s). Altera A, X, Y
+    jsr sfx_toca
     ldx ck_n                ; X <- numero da chave de volta. A, Y intactos
 @ja_pegou:
     jsr ck_oam_idx          ; Y <- posicao desta chave na OAM. Altera A, Y. X intacto
