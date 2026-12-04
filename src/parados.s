@@ -41,7 +41,7 @@
 ; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
-MS_QTD       = 12           ; quantos mascarados existem no jogo todo (colunas das tabelas ms_tab_*)
+MS_QTD       = 26           ; quantos mascarados existem no jogo todo (colunas das tabelas ms_tab_*)
 MS_POR_SALA  = 8            ; quantos podem aparecer AO MESMO TEMPO numa sala (vagas na OAM)
 MS_OAM       = $68          ; 1a vaga na OAM; cada vaga tem 16 bytes (4 sprites)
 MS_OAM_FIM   = MS_OAM + MS_POR_SALA * 16   ; fim das vagas ($E8)
@@ -191,12 +191,32 @@ ms_tmp:     .res 1
 ;                   Spawn       Quarto 2      Quarto 2      Enfermaria       Enfermaria       Maquinas       Maquinas
 ;                   7             8             9              10             11
 ;                   Quarto 2      Quarto 2      Recepcao       Recepcao       Recepcao
+;                   12            13            14
+;                   Spawn         Spawn         Spawn      (sala "QUARTO I": porta cima, centro-dir, canto inf-esq)
+;                   15            16            17             18
+;                   Maquinas      Maquinas      Maquinas       Maquinas   (dir-alto, "HE SEES YOU", "HA HA", "FIGHT BACK")
+;                   19            20            21             22
+;                   Enfermaria    Enfermaria    Enfermaria     Enfermaria (cama de cima, meio-esq, armario esq, armario do meio)
+;                   23            24            25
+;                   Recepcao      Recepcao      Recepcao   (corredor azul de cima, meio-esq, baixo-esq)
 ms_tab_sala:  .byte ROOM_SPAWN, ROOM_QUARTO2, ROOM_QUARTO2, ROOM_ENFERMARIA, ROOM_ENFERMARIA, ROOM_MAQUINAS, ROOM_MAQUINAS
               .byte ROOM_QUARTO2, ROOM_QUARTO2, ROOM_RECEPCAO, ROOM_RECEPCAO, ROOM_RECEPCAO
+              .byte ROOM_SPAWN,   ROOM_SPAWN,   ROOM_SPAWN
+              .byte ROOM_MAQUINAS, ROOM_MAQUINAS, ROOM_MAQUINAS, ROOM_MAQUINAS
+              .byte ROOM_ENFERMARIA, ROOM_ENFERMARIA, ROOM_ENFERMARIA, ROOM_ENFERMARIA
+              .byte ROOM_RECEPCAO, ROOM_RECEPCAO, ROOM_RECEPCAO
 ms_tab_x:     .byte 112,        144,          112,          224,             176,             180,           70
               .byte 208,          144,          111,           64,            224
-ms_tab_y:     .byte 112,        142,          175,          47,              207,             31,            63
+              .byte 128,          159,          66
+              .byte 224,          160,          99,            224
+              .byte 47,           64,           64,            144
+              .byte 47,           96,           59
+ms_tab_y:     .byte 112,        142,          175,          48,              207,             31,            63
               .byte 56,           108,          93,            141,           161
+              .byte 49,           112,          208
+              .byte 66,           144,          160,           160
+              .byte 32,           96,           128,           160
+              .byte 32,           145,          177
 ms_tab_fim:
 
 ; Trava de compilacao: as 3 linhas precisam ter MS_QTD valores cada.

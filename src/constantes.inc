@@ -67,6 +67,12 @@ ROOM_RECEPCAO = 4
 START_ROOM   = ROOM_SPAWN     ; sala onde o jogo comeca (combina com PLAYER_START_X/Y)
 NUM_ROOMS    = 5              ; quantas salas existem (aumente ao criar uma sala nova)
 
+; destino "sala" especial: nao e uma sala de verdade (nao tem linha nas tabelas
+; room_* de salas.s nem em room_need de portas.s). Quando uma porta tem este
+; numero como destino, check_doors chama vitoria_tela (vitoria.s) em vez de
+; load_room. Precisa ser >= NUM_ROOMS para nunca colidir com uma sala real.
+ROOM_VITORIA = 200
+
 ; nevoa (fog-of-war.s)
 FOG_SIZE    = 6         ; lado do quadrado visivel, em tiles de 8x8 (minimo 2, maximo 6 com FOG_BUF_MAX = 32)
 FOG_TILE    = $00       ; tile vazio (so cor 0) de Rooms.chr, usado no lugar nao descoberto

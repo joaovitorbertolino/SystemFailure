@@ -27,6 +27,13 @@
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
+;  MODO DE TESTE: personagem invencivel (nao toma dano)
+;  Liga segurando SELECT ao apertar START na tela inicial (start_game, main.s):
+;  start_game poe modo_teste = 1 e a tela "O HOSPITAL" mostra "MODO TESTE".
+;  Cada partida nova decide de novo. So mexe no cb_toque; o golpe, os pontos e o
+;  resto continuam iguais.
+; -----------------------------------------------------------------------------
+; -----------------------------------------------------------------------------
 ;  CONFIGURACAO
 ; -----------------------------------------------------------------------------
 CB_INVENCIVEL  = 114        ; quadros sem levar dano depois de apanhar (60 = 1 segundo; 114 = 1,9 s)
@@ -145,6 +152,8 @@ PTS_MASCARADO  = 100        ; pontos do mascarado (hud_add_score aceita de 0 a 2
 ; piscando. Se a vida acabou, fim de jogo.  Altera A, X, Y.
 ; =============================================================================
 .proc cb_toque
+    lda modo_teste
+    bne @fim                ; MODO DE TESTE (SELECT+START na tela inicial): nunca toma dano
     lda cb_invencivel
     bne @fim                ; piscando: nao leva dano
     lda player_x            ; caixa do personagem

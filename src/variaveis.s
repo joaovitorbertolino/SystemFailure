@@ -79,3 +79,4 @@ cb_ex:         .res 1   ; caixa do inimigo
 cb_ey:         .res 1
 cb_dist:       .res 1   ; |dx| e |dy| menores que isso = perto
 cb_tmp:        .res 1
+modo_teste:    .res 1   ; 1 = modo de teste: o personagem nao toma dano (SELECT+START na tela inicial)

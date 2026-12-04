@@ -53,9 +53,21 @@
     cmp player_y
     bcc @next               ; y > y_max
 
-    ; --- a sala de destino esta trancada? (room_need = itens exigidos para entrar) ---
+    ; --- destino especial: a porta vermelha da Recepcao leva a tela de vitoria ---
+    ; Checa ANTES do room_need: ROOM_VITORIA nao e uma sala real e nao tem linha
+    ; em room_need (indexar room_need com ele leria fora da tabela).
     ldy #DOOR_ROOM
     lda (door_cur), y       ; A <- sala de destino
+    cmp #ROOM_VITORIA
+    bne @sala_real          ; destino normal? segue o fluxo das salas
+    ; --- so escapa quem tem a CHAVE VERMELHA (ITEM_KEY_BLUE: o nome "BLUE" e historico) ---
+    lda items
+    and #ITEM_KEY_BLUE
+    beq @next               ; sem a chave vermelha? a porta vermelha continua trancada
+    jmp vitoria_tela        ; tem a chave: monta a tela de vitoria e reinicia (nao volta)
+@sala_real:
+
+    ; --- a sala de destino esta trancada? (room_need = itens exigidos para entrar) ---
     tax                     ; X <- sala de destino
     lda room_need, x        ; A <- itens que o jogador precisa ter (0 = sala livre)
     and items               ; A <- os que ele tem

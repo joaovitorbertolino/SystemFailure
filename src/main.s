@@ -135,6 +135,16 @@ state_game:
 ; start_game: troca da tela inicial para a primeira sala (START_ROOM)
 ; =============================================================================
 .proc start_game
+    ; --- MODO DE TESTE: segurando SELECT ao apertar START, o personagem nao toma dano ---
+    lda pad1
+    and #BTN_SELECT
+    beq :+                  ; SELECT solto: A = 0 (jogo normal)
+    lda #1                  ; SELECT segurado: A = 1 (modo de teste)
+:   sta modo_teste
+
+    ; --- tela de situacao "O HOSPITAL" antes de entrar na primeira sala ---
+    jsr hospital_tela       ; mostra o texto (e "MODO TESTE", se ligado), espera e volta com a tela desligada
+
     ; personagem comeca parado, olhando pra baixo
     lda #PLAYER_START_X
     sta player_x
@@ -175,6 +185,8 @@ state_game:
 .include "hud.s"
 .include "combate.s"
 .include "morte.s"
+.include "vitoria.s"
+.include "intro.s"
 
 
 .segment "CODE"
